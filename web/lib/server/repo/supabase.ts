@@ -14,6 +14,17 @@ const VERSION_SELECT =
 const ACTIVITY_SELECT =
   "id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type, beneficiaries, budget, office, remarks, province, unit_name, fund_source, timeline, source_ref, source, created_by:created_by_email, created_at, updated_at";
 
+/** Every row of a query: Supabase returns at most 1000 rows per request, whatever the limit asked for. */
+async function allRows(page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>) {
+  const rows: any[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + 999);
+    if (error) throw error;
+    if (!data?.length) return rows;
+    rows.push(...data);
+  }
+}
+
 function toVersion(r: any): VersionRecord {
   return {
     ...r,
@@ -210,10 +221,9 @@ export const supabaseRepo: Repo = {
   },
 
   async listActivities() {
-    const { data, error } = await supabasePublic().from("activities").select(ACTIVITY_SELECT)
-      .order("start_date", { nullsFirst: false }).order("title").limit(10000);
-    if (error) throw error;
-    return (data ?? []).map((r: any) => ({ ...r, budget: r.budget === null ? null : Number(r.budget) })) as Activity[];
+    const data = await allRows((from, to) => supabasePublic().from("activities").select(ACTIVITY_SELECT)
+      .order("start_date", { nullsFirst: false }).order("title").order("id").range(from, to));
+    return data.map((r: any) => ({ ...r, budget: r.budget === null ? null : Number(r.budget) })) as Activity[];
   },
 
   async addActivities(rows, actor, source, replace = false) {
@@ -234,10 +244,9 @@ export const supabaseRepo: Repo = {
       throw e;
     }
     if (before) {
-      const { data: old, error } = await sb.from("activities").select("id").lt("created_at", before).limit(100000);
-      if (error) throw error;
+      const old = await allRows((from, to) => sb.from("activities").select("id").lt("created_at", before).order("id").range(from, to));
       const keep = new Set(ids);
-      const drop = (old ?? []).map((r: any) => r.id as string).filter((id) => !keep.has(id));
+      const drop = old.map((r: any) => r.id as string).filter((id) => !keep.has(id));
       for (let i = 0; i < drop.length; i += 500) {
         const del = await sb.from("activities").delete().in("id", drop.slice(i, i + 500));
         if (del.error) throw del.error;
