@@ -17,7 +17,12 @@ export default function ZoomImage({ src, alt }: { src: string; alt: string }) {
   const pinch = useRef<{ d: number; s: number } | null>(null);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
 
-  useEffect(() => setZ({ s: 1, x: 0, y: 0 }), [src]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setZ({ s: 1, x: 0, y: 0 });
+    setFailed(false);
+  }, [src]);
 
   /** keep the zoomed image covering the box (or centred when it is smaller than the box) */
   const clamp = useCallback((s: number, x: number, y: number) => {
@@ -66,7 +71,7 @@ export default function ZoomImage({ src, alt }: { src: string; alt: string }) {
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, [z.s, zoomAt]);
+  }, [z.s, zoomAt, failed]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -121,6 +126,8 @@ export default function ZoomImage({ src, alt }: { src: string; alt: string }) {
 
   const pct = img.current?.naturalWidth ? Math.round(((img.current.offsetWidth * z.s) / img.current.naturalWidth) * 100) : null;
 
+  if (failed) return <p className="zoom-failed" role="alert">This image could not be loaded. The map itself is still available in the normal view.</p>;
+
   return (
     <div className="zoom">
       <div
@@ -138,6 +145,7 @@ export default function ZoomImage({ src, alt }: { src: string; alt: string }) {
           src={src}
           alt={alt}
           draggable={false}
+          onError={() => setFailed(true)}
           style={{ transform: `translate(${z.x}px, ${z.y}px) scale(${z.s})` }}
         />
       </div>

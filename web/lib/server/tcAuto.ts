@@ -1,7 +1,5 @@
 import "server-only";
-import { promises as fs } from "fs";
-import path from "path";
-import { audit, createDraft, deleteVersion, getSetting, getVersion, listVersions, LOCAL_EXPORTS_DIR, setSetting, unpublish, updateDraft,
+import { audit, createDraft, deleteVersion, getSetting, getVersion, listVersions, setSetting, unpublish, updateDraft,
   type VersionRecord } from "./repo";
 import { HttpError } from "./auth";
 import { worker } from "./worker";
@@ -46,7 +44,6 @@ async function removeOlder(keep: string) {
   for (const v of old) {
     if (v.status === "published") await unpublish(v.id);
     await deleteVersion(v.id);
-    if (/^[\w-]+$/.test(v.id)) await fs.rm(path.join(LOCAL_EXPORTS_DIR, v.id), { recursive: true, force: true });
   }
   return old.length;
 }

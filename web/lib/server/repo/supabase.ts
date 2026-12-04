@@ -12,7 +12,7 @@ const VERSION_SELECT =
   "id, product_id, version, status, title, settings, exports, created_at, published_at, period:payload->period, issued:payload->>issued, products!inner(type), author_p:profiles!product_versions_author_fkey(email), pub_p:profiles!product_versions_published_by_fkey(email)";
 
 const ACTIVITY_SELECT =
-  "id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type, beneficiaries, budget, office, remarks, source, created_by:created_by_email, created_at, updated_at";
+  "id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type, beneficiaries, budget, office, remarks, province, unit_name, fund_source, timeline, source_ref, source, created_by:created_by_email, created_at, updated_at";
 
 function toVersion(r: any): VersionRecord {
   return {
@@ -150,10 +150,14 @@ export const supabaseRepo: Repo = {
     if (!v) throw new Error("Version not found");
     if (!v.exports?.downloads?.length) throw new Error("Generate the exports before publishing.");
     const sb = supabaseAdmin();
-    await sb.from("product_versions").update({ status: "archived" }).eq("product_id", v.product_id).eq("status", "published");
+    const old = await sb.from("product_versions").update({ status: "archived" })
+      .eq("product_id", v.product_id).eq("status", "published").neq("id", id).select("id");
+    if (old.error) throw old.error;
     const { error } = await sb.from("product_versions").update({ status: "published", published_at: new Date().toISOString(), published_by: uid(actor) }).eq("id", id);
     if (error) throw error;
-    await sb.from("products").update({ published_version: v.version }).eq("id", v.product_id);
+    const live = await sb.from("products").update({ published_version: v.version }).eq("id", v.product_id);
+    if (live.error) throw live.error; // the replaced version must not be deleted before the new one is live
+    return (old.data ?? []).map((r: { id: string }) => r.id);
   },
 
   async unpublish(id) {

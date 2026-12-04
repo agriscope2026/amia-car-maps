@@ -10,7 +10,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const id = (await ctx.params).id;
     const v = await getVersion(id);
     if (!v?.payload) throw new HttpError(404, "Not found");
-    if (v.status === "archived") throw new HttpError(409, "Archived versions cannot be exported.");
+    if (v.status === "archived") throw new HttpError(409, "Unpublished versions cannot be exported.");
     if (v.status === "published" && user.role !== "admin")
       throw new HttpError(403, "Only admins can regenerate the exports of a published version.");
     // optional: standing crops as proportional circles on the maps (seasonal rainfall)

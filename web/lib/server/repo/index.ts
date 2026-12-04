@@ -1,4 +1,5 @@
 import "server-only";
+import { promises as fs } from "fs";
 import path from "path";
 import type { ActivityInput } from "@/lib/activities";
 import type { CropsLayer, Payload } from "@/lib/types";
@@ -41,12 +42,20 @@ export const createDraft = (payload: Payload, settings: Record<string, any>, act
   repo().createDraft(payload, settings, actorOf(actor));
 export const updateDraft = (id: string, patch: DraftPatch, allowPublished = false) =>
   repo().updateDraft(id, patch, allowPublished);
-export const publish = (id: string, actor: Actor | string) => repo().publish(id, actorOf(actor));
+/**
+ * Publish a version and delete the one it replaces, with its files. The old version goes only once the new one is
+ * live; if deleting it fails, it stays in the admin list as unpublished and can be deleted there.
+ */
+export async function publish(id: string, actor: Actor | string) {
+  for (const old of await repo().publish(id, actorOf(actor)))
+    await deleteVersion(old).catch((e) => console.error(`deleting replaced version ${old} failed:`, e));
+}
 export const unpublish = (id: string) => repo().unpublish(id);
-/** Delete a version and, on Cloudflare R2, its export files and the uploads no other version uses. */
+/** Delete a version and its export files (on Cloudflare R2 also the uploads no other version uses). */
 export async function deleteVersion(id: string) {
   const v = await repo().getVersion(id);
   await repo().deleteVersion(id);
+  if (/^[\w-]+$/.test(id)) await fs.rm(path.join(LOCAL_EXPORTS_DIR, id), { recursive: true, force: true });
   if (v) {
     const { removeVersionFiles } = await import("../storage-cleanup");
     await removeVersionFiles(v).catch((e) => console.error(`storage cleanup of version ${id} failed:`, e));

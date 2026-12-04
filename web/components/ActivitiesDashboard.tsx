@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ACTIVITY_STATUSES, beneficiariesText, BENEFICIARY_TYPES, coverage, defaultVulnerableClasses, emptyCounts, inAny,
+  ACTIVITY_STATUSES, beneficiariesText, BENEFICIARY_TYPES, coverage, defaultVulnerableClasses, emptyCounts,
   hasSsl, placesSummary, provinceOf, SSL_BREAKS, SSL_CLASS_LABELS, SSL_COLORS, SSL_CROPS, statusLabel, worstClasses,
-  type Activity, type ActivityStatus, type SslCropId, type SslData, type SslRow, type StatusCounts,
+  type Activity, type ActivityStatus, type SslCropId, type SslData,
 } from "@/lib/activities";
 import { fmtDate, fmtNumber, sortIssues, withoutTotals } from "@/lib/format";
 import { type CatalogEntry, type Gazetteer, type Layer, type Payload, type ProductType } from "@/lib/types";
@@ -12,9 +12,9 @@ import { dateRange, StatusChip } from "./ActivityBits";
 import TopNav from "./TopNav";
 
 const ALL = "__all__"; // every month / day of the issue: the highest class an area reaches
-const GOOD = "#2e7d32";
-const BAD = "#d32f2f";
-const CALM = "#dfe5e1";
+const GOOD = "#3d8361";
+const BAD = "#c8402b";
+const CALM = "#e2e4e1";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const PAGE_SIZE = 15;
 
@@ -22,210 +22,325 @@ const PAGE_SIZE = 15;
 const periodLayers = (p: Payload) => p.layers.filter((l) => /^(m|d)_/.test(l.id));
 
 const money = (n: number) =>
-  n >= 1e9 ? `₱${fmtNumber(n / 1e9, 1)}B` : n >= 1e6 ? `₱${fmtNumber(n / 1e6, 1)}M` : n >= 1e4 ? `₱${fmtNumber(n / 1e3, 0)}K` : `₱${fmtNumber(n, 0)}`;
+  n >= 1e9 ? `₱${fmtNumber(n / 1e9, 2)}B` : n >= 1e6 ? `₱${fmtNumber(n / 1e6, 1)}M` : n >= 1e4 ? `₱${fmtNumber(n / 1e3, 0)}K` : `₱${fmtNumber(n, 0)}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${fmtNumber(n, 0)} ${n === 1 ? one : many}`;
+/** "3 interventions" – the Action Plan calls its activities interventions. */
+const nInt = (n: number) => plural(n, "intervention");
+const pctOf = (n: number, of: number) => (of ? `${fmtNumber((n / of) * 100, n / of < 0.1 && n > 0 ? 1 : 0)}%` : "–");
 
-// ------------------------------------------------------------------ icons ---
+// ------------------------------------------------------------ plan components ---
 
-const PATHS = {
-  pin: "M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z",
-  check: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.4 14.2-4.3-4.3 1.4-1.4 2.9 2.9 6.1-6.1 1.4 1.4-7.5 7.5Z",
-  alert: "M12 2 1 21h22L12 2Zm1 15h-2v-2h2v2Zm0-4h-2V9h2v4Z",
-  list: "M4 5h2v2H4V5Zm4 0h12v2H8V5ZM4 11h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 6h2v2H4v-2Zm4 0h12v2H8v-2Z",
-  people: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.7 0-8 1.3-8 4v3h10v-3c0-1 .4-1.9 1.1-2.6A13 13 0 0 0 8 13Zm8 0c-.3 0-.6 0-1 .1 1.2.9 2 2 2 3.9v3h7v-3c0-2.7-5.3-4-8-4Z",
-  peso: "M7 3h6a6 6 0 0 1 5.9 5H21v2h-2.1a6 6 0 0 1 0 1H21v2h-2.1A6 6 0 0 1 13 17H9v4H7v-8H5v-2h2v-1H5V8h2V3Zm2 2v3h7.8A4 4 0 0 0 13 5H9Zm0 5v1h8a4 4 0 0 0 0-1H9Zm0 3v2h4a4 4 0 0 0 3.8-2H9Z",
-  search: "M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2Zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z",
-  download: "M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 18h16v2H4v-2Z",
-  close: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z",
+/** The four components of the El Niño Plan of Action, in the plan's order. Colours: the first four slots of the
+ * validated categorical palette (adjacent pairs pass the colour-blind checks); anything else folds into Other. */
+const COMPONENTS = [
+  { id: "I", label: "Water management", full: "I. Water Management", color: "#2a78d6" },
+  { id: "II", label: "Production", full: "II. Maximization/Optimization of Production Areas", color: "#eb6834" },
+  { id: "III", label: "Consumer access", full: "III. Access of Consumers to Affordable Food Commodities Expanded", color: "#1baf7a" },
+  { id: "IV", label: "Cross-cutting", full: "IV. Cross-cutting Activities", color: "#eda100" },
+  { id: "other", label: "Other", full: "Other", color: "#898781" },
+] as const;
+type Component = (typeof COMPONENTS)[number];
+const compOf = (category: string | null | undefined): Component => {
+  const m = /^\s*(IV|III|II|I)\s*\./i.exec(category ?? "");
+  return COMPONENTS.find((c) => c.id === m?.[1].toUpperCase()) ?? COMPONENTS[4];
 };
-function Icon({ name, size = 22 }: { name: keyof typeof PATHS; size?: number }) {
+
+/** Baguio City is its own entry in the plan (and a Benguet municipality on the map): the page treats it as a
+ * province of its own everywhere, so places, interventions and money add up the same way. */
+const BAGUIO = "BENGUET|BAGUIO";
+const planGeo = (g: Gazetteer): Gazetteer => ({
+  ...g,
+  gazetteer: g.gazetteer.map((t) => (t.area_key === BAGUIO ? { ...t, province: "Baguio City" } : t)),
+});
+const provinceOrder = (a: string, b: string) =>
+  Number(a === "Baguio City") - Number(b === "Baguio City") || a.localeCompare(b);
+
+// ------------------------------------------------------------------ tooltip ---
+
+/** One tooltip for every chart: it follows the pointer, so a mark only says what to show. */
+type TipData = { x: number; y: number; title: string; rows: { label: string; value: string; color?: string }[]; note?: string };
+const TipContext = createContext<(t: TipData | null) => void>(() => {});
+function useTip() {
+  const set = useContext(TipContext);
+  return {
+    show: (e: React.MouseEvent, t: Omit<TipData, "x" | "y">) => set({ ...t, x: e.clientX, y: e.clientY }),
+    hide: () => set(null),
+  };
+}
+function Tooltip({ tip }: { tip: TipData | null }) {
+  if (!tip) return null;
+  const left = Math.min(tip.x + 16, (typeof window !== "undefined" ? window.innerWidth : 1200) - 280);
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden>
-      <path d={PATHS[name]} />
-    </svg>
+    <div className="ad-tip" style={{ left, top: tip.y + 16 }} role="status">
+      <strong>{tip.title}</strong>
+      {tip.rows.map((r) => (
+        <span key={r.label} className="ad-tip-row">
+          {r.color && <i style={{ background: r.color }} aria-hidden />}
+          <span>{r.label}</span>
+          <b>{r.value}</b>
+        </span>
+      ))}
+      {tip.note && <small>{tip.note}</small>}
+    </div>
+  );
+}
+
+function ComponentKey({ ids }: { ids?: string[] }) {
+  return (
+    <ul className="ad-key ad-comp-key">
+      {COMPONENTS.filter((c) => (ids ? ids.includes(c.id) : c.id !== "other")).map((c) => (
+        <li key={c.id}><i style={{ background: c.color }} /> {c.label}</li>
+      ))}
+    </ul>
   );
 }
 
 // ---------------------------------------------------------------- charts ---
 
-/** Ring: share of the at-risk municipalities that have an activity. */
-function Ring({ covered, total, size = 150, light = false }: { covered: number; total: number; size?: number; light?: boolean }) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const share = total ? covered / total : 0;
+/** Rows of label, bar and number; a row is a filter. */
+function BarList({ items, active, onPick }: {
+  items: { id: string; label: string; value: number; color: string }[];
+  active: string[];
+  onPick: (id: string) => void;
+}) {
+  const max = Math.max(1, ...items.map((i) => i.value));
   return (
-    <svg viewBox="0 0 140 140" width={size} height={size} className={`ad-ring${light ? " light" : ""}`} role="img"
-      aria-label={`${covered} of ${total} places at risk have an activity`}>
-      <circle cx="70" cy="70" r={r} fill="none" className="ad-ring-track" strokeWidth="16" />
-      {total > 0 && share > 0 && (
-        <circle cx="70" cy="70" r={r} fill="none" className="ad-ring-val" strokeWidth="16" strokeDasharray={`${share * c} ${c}`}
-          transform="rotate(-90 70 70)" strokeLinecap="round" />
-      )}
-      <text x="70" y="70" textAnchor="middle" className="ad-ring-big">{total ? `${Math.round(share * 100)}%` : "–"}</text>
-      <text x="70" y="92" textAnchor="middle" className="ad-ring-small">covered</text>
-    </svg>
+    <ul className="ad-bars">
+      {items.map((i) => (
+        <li key={i.id} className={active.length && !active.includes(i.id) ? "dim" : ""}>
+          <button onClick={() => onPick(i.id)} aria-pressed={active.includes(i.id)}>
+            <span>{i.label}</span>
+            <span className="ad-bar"><i style={{ width: `${(i.value / max) * 100}%`, background: i.color }} /></span>
+            <b>{fmtNumber(i.value, 0)}</b>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** Donut of the activities by status; a segment or a key item filters by that status. */
-function StatusDonut({ counts, active, onPick }: { counts: StatusCounts; active: ActivityStatus[]; onPick: (s: ActivityStatus) => void }) {
-  const total = ACTIVITY_STATUSES.reduce((s, x) => s + counts[x.id], 0);
-  const r = 54;
-  const c = 2 * Math.PI * r;
-  let at = 0;
+/** The municipalities at risk by name, per province; red = no intervention yet. */
+function RiskTable({ rows, names, onPick, onProvince, picked }: {
+  rows: { province: string; keys: string[]; gaps: Set<string> }[];
+  names: Map<string, { name: string }>;
+  onPick: (key: string) => void;
+  onProvince: (p: string) => void;
+  picked: string;
+}) {
   return (
-    <div className="ad-donut">
-      <svg viewBox="0 0 140 140" width={170} height={170} role="img" aria-label="Activities by status">
-        <circle cx="70" cy="70" r={r} fill="none" stroke="#eef2ef" strokeWidth="20" />
-        {total > 0 && ACTIVITY_STATUSES.map((s) => {
-          const n = counts[s.id];
-          if (!n) return null;
-          const len = (n / total) * c;
-          const seg = (
-            <circle key={s.id} cx="70" cy="70" r={r} fill="none" stroke={s.color} strokeWidth="20"
-              strokeDasharray={`${Math.max(0, len - 2)} ${c}`} strokeDashoffset={-at} transform="rotate(-90 70 70)"
-              className={`ad-donut-seg${active.length && !active.includes(s.id) ? " dim" : ""}`}
-              onClick={() => onPick(s.id)}>
-              <title>{`${s.label}: ${n}`}</title>
-            </circle>
-          );
-          at += len;
-          return seg;
-        })}
-        <text x="70" y="68" textAnchor="middle" className="ad-donut-big">{total}</text>
-        <text x="70" y="88" textAnchor="middle" className="ad-donut-small">activities</text>
-      </svg>
-      <ul className="ad-donut-key">
-        {ACTIVITY_STATUSES.map((s) => (
-          <li key={s.id}>
-            <button className={active.includes(s.id) ? "on" : active.length ? "dim" : ""} aria-pressed={active.includes(s.id)}
-              onClick={() => onPick(s.id)}>
-              <i style={{ background: s.color }} aria-hidden />
-              <span>{s.label}</span>
-              <b>{counts[s.id]}</b>
-              <small>{total ? `${Math.round((counts[s.id] / total) * 100)}%` : ""}</small>
-            </button>
-          </li>
+    <table className="ad-risk">
+      <thead>
+        <tr><th>Province</th><th>At risk</th><th className="num">With an intervention</th></tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.province} className={picked && picked !== r.province ? "dim" : ""}>
+            <th scope="row">
+              <button className="ad-text" onClick={() => onProvince(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
+            </th>
+            <td>
+              {r.keys.length === 0 ? <span className="ad-muted">None</span> : r.keys.map((k, i) => (
+                <span key={k}>
+                  <button className={`ad-text${r.gaps.has(k) ? " gap" : ""}`} onClick={() => onPick(k)}>{names.get(k)?.name}</button>
+                  {i < r.keys.length - 1 ? ", " : ""}
+                </span>
+              ))}
+            </td>
+            <td className="num">{r.keys.length ? `${r.keys.length - r.gaps.size} of ${r.keys.length}` : ""}</td>
+          </tr>
         ))}
-      </ul>
+      </tbody>
+    </table>
+  );
+}
+
+/** Money of the plan per province: one total per component, the number of interventions and those without a cost. */
+export interface ProvinceMoney {
+  province: string;
+  total: number;
+  byComp: Record<string, number>; // component id → PHP
+  countByComp: Record<string, number>;
+  count: number;
+  noCost: number;
+}
+
+/** Pesos in millions with one decimal, so a column of amounts lines up. */
+const millions = (n: number) =>
+  n > 0 && n < 5e4 ? "<0.1" : (n / 1e6).toLocaleString("en-PH", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** The plan's budget: one row per province with its total, a bar split by component, and each component's amount.
+ * A province or a component heading filters the page. */
+function BudgetTable({ rows, picked, onPick, comp, onComp }: {
+  rows: ProvinceMoney[];
+  picked: string;
+  onPick: (p: string) => void;
+  comp: string;
+  onComp: (id: string) => void;
+}) {
+  const tip = useTip();
+  const comps = COMPONENTS.filter((c) => c.id !== "other" || rows.some((r) => r.byComp.other));
+  const sorted = [...rows].sort((a, b) => b.total - a.total || provinceOrder(a.province, b.province));
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const colTotal = (id: string) => rows.reduce((s, r) => s + (r.byComp[id] ?? 0), 0);
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  const exact = (n: number) => `₱${fmtNumber(n, 0)}`;
+  return (
+    <div className="ad-scroll">
+      <table className="ad-budget">
+        <thead>
+          <tr>
+            <th>Province</th>
+            <th className="num">Total, ₱ million</th>
+            <th className="ad-budget-bar"><span className="sr-only">Split by component</span></th>
+            {comps.map((c) => (
+              <th key={c.id} className={`num${comp && comp !== c.id ? " dim" : ""}`}>
+                <button className="ad-text" onClick={() => onComp(c.id)} aria-pressed={comp === c.id} title={c.full}>
+                  <i style={{ background: c.color }} aria-hidden />{c.label}
+                </button>
+              </th>
+            ))}
+            <th className="num">Interventions</th>
+            <th className="num">No cost given</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sorted.map((r) => (
+            <tr key={r.province} className={picked && picked !== r.province ? "dim" : ""}>
+              <th scope="row">
+                <button className="ad-text" onClick={() => onPick(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
+              </th>
+              <td className="num total" title={exact(r.total)}>{r.total ? millions(r.total) : "–"}</td>
+              <td className="ad-budget-bar">
+                <span className="ad-split">
+                  {comps.map((c) => {
+                    const v = r.byComp[c.id] ?? 0;
+                    return v ? (
+                      <i key={c.id} style={{ width: `${(v / max) * 100}%`, background: c.color }}
+                        onMouseMove={(e) => tip.show(e, {
+                          title: `${r.province}: ${c.label}`,
+                          rows: [{ label: "Budget", value: exact(v) }, { label: "Share of the province", value: pctOf(v, r.total) },
+                            { label: "Interventions", value: fmtNumber(r.countByComp[c.id] ?? 0, 0) }],
+                        })}
+                        onMouseLeave={tip.hide} />
+                    ) : null;
+                  })}
+                </span>
+              </td>
+              {comps.map((c) => {
+                const v = r.byComp[c.id] ?? 0;
+                return <td key={c.id} className="num" title={v ? exact(v) : undefined}>{v ? millions(v) : "–"}</td>;
+              })}
+              <td className="num">{fmtNumber(r.count, 0)}</td>
+              <td className="num">{r.noCost ? fmtNumber(r.noCost, 0) : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Cordillera</th>
+            <td className="num total" title={exact(total)}>{millions(total)}</td>
+            <td className="ad-budget-bar" />
+            {comps.map((c) => (
+              <td key={c.id} className="num" title={exact(colTotal(c.id))}>
+                {millions(colTotal(c.id))}<small>{pctOf(colTotal(c.id), total)}</small>
+              </td>
+            ))}
+            <td className="num">{fmtNumber(rows.reduce((s, r) => s + r.count, 0), 0)}</td>
+            <td className="num">{fmtNumber(rows.reduce((s, r) => s + r.noCost, 0), 0)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }
 
-/** Horizontal bars with the number at the end; with onPick, a bar filters by its label. */
-function HBars({ items, onPick, active }: {
-  items: { label: string; value: number; color: string; dim?: boolean }[];
-  onPick?: (label: string) => void;
-  active?: string;
+/** The offices and LGUs with the largest budget; a row filters by that office. */
+function TopOffices({ rows, active, onPick }: {
+  rows: { key: string; office: string; province: string; budget: number; count: number }[];
+  active: string;
+  onPick: (key: string) => void;
 }) {
-  const max = Math.max(1, ...items.map((i) => i.value));
+  const max = Math.max(1, ...rows.map((r) => r.budget));
+  if (!rows.length) return <p className="ad-empty">No budget recorded yet.</p>;
   return (
-    <ul className={`ad-hbars${onPick ? " pick" : ""}`}>
-      {items.map((i) => {
-        const inner = (
-          <>
-            <span className="ad-hbar-label" title={i.label}>{i.label}</span>
-            <span className="ad-hbar-track">
-              <span className="ad-hbar" style={{ width: `${(i.value / max) * 100}%`, background: i.color }} />
-            </span>
-            <span className="ad-hbar-val">{fmtNumber(i.value, 0)}</span>
-          </>
-        );
-        const dim = i.dim || (active && active !== i.label);
-        return (
-          <li key={i.label} className={dim ? "dim" : ""}>
-            {onPick ? (
-              <button onClick={() => onPick(i.label)} aria-pressed={active === i.label} title={`Show only: ${i.label}`}>{inner}</button>
-            ) : inner}
-          </li>
-        );
-      })}
-    </ul>
+    <table className="ad-offices">
+      <thead>
+        <tr><th>Office or LGU</th><th className="num">Interventions</th><th className="num">₱ million</th><th className="ad-offices-bar" /></tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.key} className={active && active !== r.key ? "dim" : ""}>
+            <th scope="row">
+              <button className="ad-text" onClick={() => onPick(active === r.key ? "" : r.key)} aria-pressed={active === r.key}>{r.office}</button>
+              {r.office !== r.province && <small>{r.province}</small>}
+            </th>
+            <td className="num">{fmtNumber(r.count, 0)}</td>
+            <td className="num total" title={`₱${fmtNumber(r.budget, 0)}`}>{millions(r.budget)}</td>
+            <td className="ad-offices-bar"><span className="ad-bar"><i style={{ width: `${(r.budget / max) * 100}%` }} /></span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-/** Per province: at-risk municipalities with (green) and without (red) an activity. */
-function ProvinceChart({ rows, onPick, picked }: {
-  rows: { province: string; covered: number; vulnerable: number }[];
-  onPick: (p: string) => void;
-  picked: string;
-}) {
-  const max = Math.max(1, ...rows.map((r) => r.vulnerable));
-  return (
-    <ul className="ad-prov">
-      {rows.map((r) => {
-        const gap = r.vulnerable - r.covered;
-        return (
-          <li key={r.province} className={picked && picked !== r.province ? "dim" : ""}>
-            <button className="ad-prov-name" onClick={() => onPick(picked === r.province ? "" : r.province)} aria-pressed={picked === r.province}>
-              {r.province}
-            </button>
-            <span className="ad-prov-track">
-              {r.vulnerable === 0 ? (
-                <span className="ad-prov-zero">none at risk</span>
-              ) : (
-                <>
-                  <span style={{ width: `${(r.covered / max) * 100}%`, background: GOOD }} title={`${r.covered} with an activity`}>
-                    {r.covered / max >= 0.08 && r.covered}
-                  </span>
-                  <span style={{ width: `${(gap / max) * 100}%`, background: BAD }} title={`${gap} without an activity`}>
-                    {gap / max >= 0.08 && gap}
-                  </span>
-                </>
-              )}
-            </span>
-            <span className="ad-prov-total">{r.vulnerable ? `${r.covered}/${r.vulnerable}` : ""}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Activities per month of their start date, stacked by status. */
+/** Interventions per month of their start date (read from the plan's timeline), stacked by component. */
 function MonthChart({ acts }: { acts: Activity[] }) {
+  const tip = useTip();
   const dated = acts.filter((a) => a.start_date);
+  if (!dated.length) return <p className="ad-empty">No readable timeline.</p>;
   const keys = [...new Set(dated.map((a) => a.start_date!.slice(0, 7)))].sort();
   const months: string[] = [];
   let [y, m] = keys[0].split("-").map(Number);
   const last = keys[keys.length - 1];
-  while (`${y}-${String(m).padStart(2, "0")}` <= last) {
+  while (`${y}-${String(m).padStart(2, "0")}` <= last && months.length < 24) {
     months.push(`${y}-${String(m).padStart(2, "0")}`);
     m += 1;
     if (m > 12) [y, m] = [y + 1, 1];
   }
-  const shown = months.slice(-12);
-  const by = new Map(shown.map((k) => [k, emptyCounts()]));
+  const by = new Map(months.map((k) => [k, {} as Record<string, number>]));
   for (const a of dated) {
     const c = by.get(a.start_date!.slice(0, 7));
-    if (c) c[a.status] += 1;
+    if (c) c[compOf(a.category).id] = (c[compOf(a.category).id] ?? 0) + 1;
   }
-  const tot = (c: StatusCounts) => ACTIVITY_STATUSES.reduce((s, x) => s + c[x.id], 0);
+  const tot = (c: Record<string, number>) => Object.values(c).reduce((s, x) => s + x, 0);
   const max = Math.max(1, ...[...by.values()].map(tot));
   const now = new Date().toISOString().slice(0, 7);
+  const used = COMPONENTS.filter((c) => [...by.values()].some((x) => x[c.id]));
   return (
-    <div className="ad-cols" role="img" aria-label="Activities by the month they start">
-      {shown.map((k) => {
-        const c = by.get(k)!;
-        const [yy, mm] = k.split("-").map(Number);
-        return (
-          <div key={k} className={`ad-col${k === now ? " now" : ""}`}>
-            <span className="ad-col-n">{tot(c) || ""}</span>
-            <span className="ad-col-area">
-              <span className="ad-col-bar" style={{ height: `${(tot(c) / max) * 100}%` }}>
-                {ACTIVITY_STATUSES.map((s) => (c[s.id] ? <span key={s.id} style={{ flexGrow: c[s.id], background: s.color }} /> : null))}
+    <>
+      <div className="ad-cols" role="img" aria-label="Interventions by the month they start">
+        {months.map((k) => {
+          const c = by.get(k)!;
+          const [yy, mm] = k.split("-").map(Number);
+          return (
+            <div key={k} className={`ad-col${k === now ? " now" : ""}`}
+              onMouseMove={(e) => tot(c) && tip.show(e, {
+                title: `${calendarMonth(mm)} ${yy}`,
+                rows: [...used.filter((x) => c[x.id]).map((x) => ({ label: x.label, value: fmtNumber(c[x.id], 0), color: x.color })),
+                  { label: "Total", value: fmtNumber(tot(c), 0) }],
+              })}
+              onMouseLeave={tip.hide}>
+              <span className="ad-col-n">{tot(c) || ""}</span>
+              <span className="ad-col-area">
+                <span className="ad-col-bar" style={{ height: `${(tot(c) / max) * 100}%` }}>
+                  {used.map((s) => (c[s.id] ? <span key={s.id} style={{ flexGrow: c[s.id], background: s.color }} /> : null))}
+                </span>
               </span>
-            </span>
-            <span className="ad-col-lab">
-              {k === now ? "This month" : MONTHS[mm - 1]}
-              {k !== now && (mm === 1 || k === shown[0]) && <small> {yy}</small>}
-            </span>
-          </div>
-        );
-      })}
-    </div>
+              <span className={`ad-col-lab${mm % 4 === 1 ? " keep" : ""}`}>
+                {MONTHS[mm - 1]}
+                {(mm === 1 || k === months[0]) && <small>{yy}</small>}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <ComponentKey ids={used.map((c) => c.id)} />
+    </>
   );
 }
+const calendarMonth = (m: number) =>
+  ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1];
 
 function ClassDot({ label, color }: { label: string; color: string }) {
   return (
@@ -236,18 +351,33 @@ function ClassDot({ label, color }: { label: string; color: string }) {
   );
 }
 
-/** One activity: status, title, facts, other places, remarks. */
-function ActivityItem({ a, here, geo }: { a: Activity; here?: string; geo: Gazetteer }) {
+/** One intervention: status, title, facts, other places, remarks. */
+/** "50 set", "12 units", or "" – the quantity with what one unit is. */
+const qtyText = (a: Activity) =>
+  a.units == null ? "" : `${fmtNumber(a.units, a.units % 1 ? 2 : 0)} ${a.unit_name ?? (a.units === 1 ? "unit" : "units")}`;
+
+function CompTag({ category }: { category: string | null }) {
+  const c = compOf(category);
   return (
-    <li>
-      <StatusChip status={a.status} />
+    <span className="ad-comp" title={c.id === "other" ? category ?? "" : c.full}>
+      <i style={{ background: c.color }} aria-hidden />{c.id === "other" ? category || "Other" : c.label}
+    </span>
+  );
+}
+
+function ActivityItem({ a, here, geo, showStatus }: { a: Activity; here?: string; geo: Gazetteer; showStatus: boolean }) {
+  return (
+    <li className={showStatus ? "" : "no-status"}>
+      {showStatus && <StatusChip status={a.status} />}
       <div>
-        <strong>{a.title}</strong>
+        <div className="ad-item-head">
+          <strong>{a.title}</strong>
+          <b className={a.budget != null ? "" : "none"}>{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : "No cost given"}</b>
+        </div>
         <div className="ad-meta">
-          {[a.category, dateRange(a), a.office,
-            a.units != null && `${fmtNumber(a.units, 0)} unit${a.units === 1 ? "" : "s"}`,
-            beneficiariesText(a.beneficiaries, a.beneficiary_type),
-            a.budget != null && `₱${fmtNumber(a.budget, 0)}`]
+          <CompTag category={a.category} />
+          {[a.office, qtyText(a), a.timeline || dateRange(a), a.fund_source && `Fund: ${a.fund_source}`,
+            a.beneficiary_type ? null : beneficiariesText(a.beneficiaries, a.beneficiary_type)]
             .filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}
         </div>
         {a.area_keys.length > 1 && (
@@ -265,9 +395,12 @@ function ActivityItem({ a, here, geo }: { a: Activity; here?: string; geo: Gazet
 
 /** What the map is coloured by: coverage (at risk with / without an activity), a total per municipality, or the
  * self-sufficiency loss of rice / corn per province (SSL, from the activities workbook). */
+/** One municipality's part of the cost: an intervention in several places is split evenly between them. */
+const costShare = (a: Activity) => (a.budget ?? 0) / Math.max(1, a.area_keys.length);
+
 type Measure = "coverage" | "units" | "beneficiaries" | "budget" | "ssl";
 const MEASURES: { id: Measure; label: string }[] = [
-  { id: "coverage", label: "Activity coverage" },
+  { id: "coverage", label: "Intervention coverage" },
   { id: "units", label: "Units delivered" },
   { id: "beneficiaries", label: "Beneficiaries" },
   { id: "budget", label: "Budget" },
@@ -357,8 +490,12 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
     const H = (y1 - y0) * s;
     const px = (x: number) => (x - x0) * k * s;
     const py = (y: number) => (y1 - y) * s;
-    const path = (g: Geo["features"][0]["geometry"]) =>
-      rings(g).map((ring) => "M" + ring.map(([x, y]) => `${px(x).toFixed(1)},${py(y).toFixed(1)}`).join("L") + "Z").join("");
+    // minSize drops slivers between neighbouring outlines, which would show as specks
+    const path = (g: Geo["features"][0]["geometry"], minSize = 0) =>
+      rings(g).filter((ring) => {
+        const xs = ring.map(([x]) => px(x));
+        return Math.max(...xs) - Math.min(...xs) >= minSize;
+      }).map((ring) => "M" + ring.map(([x, y]) => `${px(x).toFixed(1)},${py(y).toFixed(1)}`).join("L") + "Z").join("");
     const bounds = (g: Geo["features"][0]["geometry"]) => {
       let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
       for (const ring of rings(g)) for (const [x, y] of ring) {
@@ -369,7 +506,7 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
     return {
       W, H,
       muni: geo.muni.features.map((f) => ({ key: f.properties.area_key as string, d: path(f.geometry), b: bounds(f.geometry) })),
-      prov: geo.prov.features.map((f, i) => ({ key: String(i), d: path(f.geometry) })),
+      prov: geo.prov.features.map((f, i) => ({ key: String(i), d: path(f.geometry, 25) })),
     };
   }, [geo]);
   if (!view) return <div className="ad-map-loading">Loading map…</div>;
@@ -390,7 +527,7 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
   const order = [...view.muni].sort((a, b) => Number(a.key === selected) - Number(b.key === selected));
   return (
     <div className="ad-map" ref={box} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={vb} role="img" aria-label="Map of the municipalities: green with an activity, red needs attention">
+      <svg viewBox={vb} role="img" aria-label="Map of the municipalities: green with an intervention, red needs attention">
         {order.map((m) => {
           const other = province && names.get(m.key)?.province !== province;
           return (
@@ -410,14 +547,14 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
         <div className="ad-map-tip on" style={{ left: Math.min(hover.x + 14, (box.current?.clientWidth ?? 400) - 210), top: hover.y + 14 }} aria-hidden>
           <strong>{h.name}</strong> <span>{h.province}</span>
           <em className={state[hover.key] ?? "calm"}>
-            {state[hover.key] === "ok" ? "At risk · has an activity" : state[hover.key] === "bad" ? "At risk · needs attention" : "Not at risk"}
+            {state[hover.key] === "ok" ? "At risk, has an intervention" : state[hover.key] === "bad" ? "At risk, no intervention yet" : "Not at risk"}
           </em>
           {shade && (
             <b className="ad-map-tip-v">
               {shade.tip ? shade.tip(hover.key) ?? "No data" : `${shade.label}: ${shade.fmt(shade.values.get(hover.key) ?? 0)}`}
             </b>
           )}
-          <span>{plural(counts.get(hover.key) ?? 0, "activity", "activities")} · click for details</span>
+          <span>{nInt(counts.get(hover.key) ?? 0)}</span>
         </div>
       )}
       {shade ? (
@@ -427,12 +564,12 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
           {(shade.classNames ?? classLabels(shade)).map((l, i) => (
             <li key={l}><i style={{ background: shade.colors?.[i] ?? shadeOf(shade, shade.breaks[i]) }} /> {l}</li>
           ))}
-          {!shade.noGaps && <li><i className="ad-key-gap" /> At risk, no activity yet</li>}
+          {!shade.noGaps && <li><i className="ad-key-gap" /> At risk, no intervention yet</li>}
         </ul>
       ) : (
         <ul className="ad-key">
-          <li><i style={{ background: GOOD }} /> At risk, has an activity</li>
-          <li><i style={{ background: BAD }} /> At risk, no activity yet</li>
+          <li><i style={{ background: GOOD }} /> At risk, has an intervention</li>
+          <li><i style={{ background: BAD }} /> At risk, no intervention yet</li>
           <li><i style={{ background: CALM }} /> Not at risk</li>
         </ul>
       )}
@@ -457,7 +594,6 @@ function SslPanel({ crop, data, picked, onPick }: {
       <h3>{crop} self-sufficiency</h3>
       <p className="ad-sub">
         {short ? `${short} of ${rows.length} provinces produce less ${crop.toLowerCase()} than they consume.` : "Every province produces what it consumes."}
-        {" "}Click a province to zoom.
       </p>
       <ul className="ad-ssl">
         {rows.map((r) => (
@@ -488,34 +624,41 @@ function SslPanel({ crop, data, picked, onPick }: {
 
 // ------------------------------------------------------------ table & CSV ---
 
-type SortKey = "title" | "places" | "status" | "units" | "beneficiaries" | "budget" | "office" | "start_date";
+type SortKey = "title" | "province" | "component" | "places" | "status" | "units" | "budget" | "office" | "start_date";
 const STATUS_ORDER = Object.fromEntries(ACTIVITY_STATUSES.map((s, i) => [s.id, i]));
 
-function csvOf(rows: Activity[], geo: Gazetteer): string {
+function csvOf(rows: Activity[], geo: Gazetteer, planProv: (a: Activity) => string): string {
   const name = new Map(geo.gazetteer.map((g) => [g.area_key, `${g.name} (${g.province})`]));
-  const head = ["Activity", "Places", "Status", "Category", "No. of units", "Beneficiary type", "Beneficiaries", "Budget (PHP)",
-    "Office", "Start date", "End date", "Remarks"];
+  const head = ["Province", "Component", "Office / LGU", "Intervention", "Qty", "Unit", "Places", "Fund source", "Timeline",
+    "Start date", "End date", "Budget (PHP)", "Status", "Beneficiary type", "Beneficiaries", "Remarks", "Source ref."];
   const q = (v: unknown) => {
     const s = v == null ? "" : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const lines = rows.map((a) => [a.title, a.area_keys.map((k) => name.get(k) ?? k).join("; "), statusLabel(a.status), a.category,
-    a.units, BENEFICIARY_TYPES.find((b) => b.id === a.beneficiary_type)?.label, a.beneficiaries, a.budget, a.office,
-    a.start_date, a.end_date, a.remarks].map(q).join(","));
+  const lines = rows.map((a) => [planProv(a), a.category, a.office, a.title, a.units, a.unit_name,
+    a.area_keys.map((k) => name.get(k) ?? k).join("; "), a.fund_source, a.timeline, a.start_date, a.end_date, a.budget,
+    statusLabel(a.status), BENEFICIARY_TYPES.find((b) => b.id === a.beneficiary_type)?.label, a.beneficiaries, a.remarks,
+    a.source_ref].map(q).join(","));
   return "﻿" + [head.join(","), ...lines].join("\n");
 }
 
-function ActivitiesTable({ rows, geo }: { rows: Activity[]; geo: Gazetteer }) {
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "status", dir: 1 });
+function ActivitiesTable({ rows, geo, planProv, showStatus }: {
+  rows: Activity[];
+  geo: Gazetteer;
+  planProv: (a: Activity) => string;
+  showStatus: boolean;
+}) {
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "budget", dir: -1 });
   const [page, setPage] = useState(0);
   useEffect(() => setPage(0), [rows, sort]);
   const sorted = useMemo(() => {
     const val = (a: Activity): string | number => {
       switch (sort.key) {
+        case "province": return planProv(a);
+        case "component": return compOf(a.category).full;
         case "places": return placesSummary(a.area_keys, geo.gazetteer, 1);
         case "status": return STATUS_ORDER[a.status];
         case "units": return a.units ?? -1;
-        case "beneficiaries": return a.beneficiaries ?? -1;
         case "budget": return a.budget ?? -1;
         case "office": return a.office ?? "";
         case "start_date": return a.start_date ?? "9999";
@@ -527,51 +670,54 @@ function ActivitiesTable({ rows, geo }: { rows: Activity[]; geo: Gazetteer }) {
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir
         || a.title.localeCompare(b.title);
     });
-  }, [rows, sort, geo]);
+  }, [rows, sort, geo, planProv]);
   const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
   const shown = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const th = (key: SortKey, label: string, num = false) => (
     <th className={num ? "num" : ""} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
-      <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}>
-        {label}<span className="ad-sort" aria-hidden>{sort.key === key ? (sort.dir === 1 ? "▲" : "▼") : "↕"}</span>
+      <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : num ? -1 : 1 }))}>
+        {label}<span className="ad-sort" aria-hidden>{sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : ""}</span>
       </button>
     </th>
   );
-  if (!rows.length) return <p className="ad-empty">No activity matches the filters.</p>;
+  if (!rows.length) return <p className="ad-empty">No intervention matches the filters.</p>;
   return (
     <>
       <div className="ad-table-wrap">
         <table className="ad-table">
           <thead>
             <tr>
-              {th("title", "Activity")}
-              {th("places", "Places")}
-              {th("status", "Status")}
-              {th("units", "Units", true)}
-              {th("beneficiaries", "Beneficiaries", true)}
+              {th("title", "Intervention")}
+              {th("province", "Province")}
+              {th("component", "Component")}
+              {th("units", "Qty", true)}
               {th("budget", "Budget", true)}
-              {th("office", "Office")}
-              {th("start_date", "Dates")}
+              {th("places", "Places")}
+              {th("start_date", "Timeline")}
+              {showStatus && th("status", "Status")}
             </tr>
           </thead>
           <tbody>
             {shown.map((a) => (
               <tr key={a.id}>
-                <td><strong>{a.title}</strong>{a.category && <small>{a.category}</small>}</td>
+                <td className="ad-td-title">
+                  <strong>{a.title}</strong>
+                  <small>{[a.office, a.fund_source && `Fund: ${a.fund_source}`].filter(Boolean).join(" · ")}</small>
+                </td>
+                <td className="nowrap">{planProv(a)}</td>
+                <td><CompTag category={a.category} /></td>
+                <td className="num">{qtyText(a) || "–"}</td>
+                <td className="num">{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : <span className="ad-muted">no cost</span>}</td>
                 <td>{placesSummary(a.area_keys, geo.gazetteer, 2)}{a.area_keys.length > 1 && <small>{a.area_keys.length} municipalities</small>}</td>
-                <td><StatusChip status={a.status} /></td>
-                <td className="num">{a.units != null ? fmtNumber(a.units, 0) : "–"}</td>
-                <td className="num">{beneficiariesText(a.beneficiaries, a.beneficiary_type) || "–"}</td>
-                <td className="num">{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : "–"}</td>
-                <td>{a.office ?? "–"}</td>
-                <td className="nowrap">{dateRange(a) || "–"}</td>
+                <td>{a.timeline || dateRange(a) || "–"}</td>
+                {showStatus && <td><StatusChip status={a.status} /></td>}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <div className="ad-pager">
-        <span>{sorted.length > PAGE_SIZE ? `${page * PAGE_SIZE + 1}–${Math.min(sorted.length, (page + 1) * PAGE_SIZE)} of ` : ""}{plural(sorted.length, "activity", "activities")}</span>
+        <span>{sorted.length > PAGE_SIZE ? `${page * PAGE_SIZE + 1}–${Math.min(sorted.length, (page + 1) * PAGE_SIZE)} of ` : ""}{nInt(sorted.length)}</span>
         {pages > 1 && (
           <span className="ad-pager-btns">
             <button disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous page">‹</button>
@@ -589,7 +735,17 @@ function ActivitiesTable({ rows, geo }: { rows: Activity[]; geo: Gazetteer }) {
 type View = "risk" | "gaps" | "covered" | "all";
 type Tab = "places" | "activities";
 
-export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
+function SectionHead({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <header className="ad-section-head">
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+    </header>
+  );
+}
+
+export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer }) {
+  const geo = useMemo(() => planGeo(geoRaw), [geoRaw]);
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const [acts, setActs] = useState<Activity[] | null>(null);
   const type: ProductType = "envi"; // the El Niño Action Plan follows the El Niño Vulnerability Index only
@@ -600,11 +756,11 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
   // filters: they apply to the whole page
   const [prov, setProv] = useState("");
   const [statuses, setStatuses] = useState<ActivityStatus[]>([]);
-  const [category, setCategory] = useState("");
-  const [office, setOffice] = useState("");
+  const [category, setCategory] = useState(""); // a component id (I … IV, other)
+  const [office, setOffice] = useState(""); // "province::office"
   const [q, setQ] = useState("");
   const [view, setView] = useState<View>("risk");
-  const [tab, setTab] = useState<Tab>("places");
+  const [tab, setTab] = useState<Tab>("activities");
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [measure, setMeasure] = useState<Measure>("coverage");
@@ -614,6 +770,7 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
   const [openProvs, setOpenProvs] = useState<string[]>([]); // provinces opened in the place list
   const [help, setHelp] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tip, setTip] = useState<TipData | null>(null);
   const listRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -622,7 +779,7 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
       .then((d) => setCatalog(d.products))
       .catch((e) => setError(String(e.message ?? e)));
     fetch("/api/public/activities")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Activities: HTTP ${r.status}`))))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Interventions: HTTP ${r.status}`))))
       .then((d) => {
         setActs(d.activities);
         setSsl(d.ssl ?? null);
@@ -663,19 +820,53 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
   const chosenKey = chosen.join("|");
   const byArea = useMemo(() => worstClasses(layers), [layers]);
   const byKey = useMemo(() => new Map(geo.gazetteer.map((g) => [g.area_key, g])), [geo]);
-  const provinces = useMemo(() => [...new Set(geo.gazetteer.map((g) => g.province))].sort(), [geo]);
   const className = (c: string) => legend?.classes.find((x) => x.label === c)?.desc ?? c;
   const inProv = (k: string) => !prov || byKey.get(k)?.province === prov;
 
-  // the activities after the status / type / office filters (the province filter works on places)
+  // the plan's province of an intervention (older rows without one: the province of most of its places)
+  const planProv = useMemo(() => {
+    const cache = new Map<string, string>();
+    return (a: Activity) => {
+      if (a.province) return a.province;
+      let p = cache.get(a.id);
+      if (!p) {
+        const n = new Map<string, number>();
+        for (const k of a.area_keys) {
+          const x = byKey.get(k)?.province ?? "";
+          n.set(x, (n.get(x) ?? 0) + 1);
+        }
+        p = [...n.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? "";
+        cache.set(a.id, p);
+      }
+      return p;
+    };
+  }, [byKey]);
+  const officeKey = (a: Activity) => `${planProv(a)}::${a.office || "Not given"}`;
+
   const allActs = useMemo(() => acts ?? [], [acts]);
-  const relevant = useMemo(
-    () => allActs.filter((a) => (!statuses.length || statuses.includes(a.status)) && (!category || (a.category || "Other") === category)
-      && (!office || (a.office || "Not given") === office)),
-    [allActs, statuses, category, office],
+  const provinces = useMemo(
+    () => [...new Set([...geo.gazetteer.map((g) => g.province), ...allActs.map(planProv)].filter(Boolean))].sort(provinceOrder),
+    [geo, allActs, planProv],
   );
-  const categoriesAll = useMemo(() => [...new Set(allActs.map((a) => a.category || "Other"))].sort(), [allActs]);
-  const officesAll = useMemo(() => [...new Set(allActs.map((a) => a.office || "Not given"))].sort(), [allActs]);
+  const multiStatus = useMemo(() => new Set(allActs.map((a) => a.status)).size > 1, [allActs]);
+  // after the status / component / office filters – every province (so they compare); `scoped` is in the province
+  const relevant = useMemo(
+    () => allActs.filter((a) => (!statuses.length || statuses.includes(a.status)) && (!category || compOf(a.category).id === category)
+      && (!office || officeKey(a) === office)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allActs, statuses, category, office, planProv],
+  );
+  const scoped = useMemo(() => (prov ? relevant.filter((a) => planProv(a) === prov) : relevant), [relevant, prov, planProv]);
+  const compsAll = useMemo(() => COMPONENTS.filter((c) => allActs.some((a) => compOf(a.category).id === c.id)), [allActs]);
+  const officesAll = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const a of allActs) {
+      const p = planProv(a);
+      if (!m.has(p)) m.set(p, new Set());
+      m.get(p)!.add(a.office || "Not given");
+    }
+    return [...m.entries()].sort((a, b) => provinceOrder(a[0], b[0])).map(([p, s]) => [p, [...s].sort()] as const);
+  }, [allActs, planProv]);
 
   const classCounts = useMemo(() => {
     const c: Record<string, number> = {};
@@ -698,16 +889,12 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
     [allRisk, prov, byKey, byArea],
   );
   const cov = useMemo(() => coverage(vulnerable, relevant), [vulnerable, relevant]);
-  const atRiskActs = useMemo(() => {
-    const set = new Set(vulnerable);
-    return relevant.filter((a) => inAny(a, set));
-  }, [vulnerable, relevant]);
   const actsByArea = useMemo(() => {
     const m = new Map<string, Activity[]>();
     for (const a of relevant) for (const k of a.area_keys) m.set(k, [...(m.get(k) ?? []), a]);
     return m;
   }, [relevant]);
-  // totals per municipality for the map (an activity in several places is shared evenly between them)
+  // totals per municipality for the map (an intervention in several places is shared evenly between them)
   const items = useMemo(() => [...new Set(relevant.filter((a) => a.units != null).map((a) => a.title))].sort(), [relevant]);
   const sslNow = measure === "ssl" ? ssl?.crops[sslCrop] ?? null : null;
   const cropLabel = SSL_CROPS.find((c) => c.id === sslCrop)?.label ?? "Rice";
@@ -750,18 +937,56 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
     for (const k of allRisk) out[k] = gaps.has(k) ? "bad" : "ok";
     return out;
   }, [allRisk, relevant]);
-  const perProvince = useMemo(
-    () => provinces.map((p) => ({ province: p, ...coverage(allRisk.filter((k) => byKey.get(k)?.province === p), relevant) })),
-    [provinces, allRisk, relevant, byKey],
+  const riskRows = useMemo(
+    () => provinces.map((p) => {
+      const keys = allRisk.filter((k) => byKey.get(k)?.province === p)
+        .sort((a, b) => (byKey.get(a)?.name ?? "").localeCompare(byKey.get(b)?.name ?? ""));
+      return { province: p, keys, gaps: new Set(keys.filter((k) => mapState[k] === "bad")) };
+    }),
+    [provinces, allRisk, byKey, mapState],
   );
-  const bars = (key: (a: Activity) => string) => {
-    const c = new Map<string, number>();
-    for (const a of atRiskActs) c.set(key(a), (c.get(key(a)) ?? 0) + 1);
-    return [...c.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
-  };
-  const categories = useMemo(() => bars((a) => a.category || "Other"), [atRiskActs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const offices = useMemo(() => bars((a) => a.office || "Not given"), [atRiskActs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hasDates = atRiskActs.some((a) => a.start_date);
+
+  // ----- money: per province (every province, to compare), per component and per office (in the province)
+  const perProvinceMoney: ProvinceMoney[] = useMemo(() => {
+    const out = new Map(provinces.map((p) => [p, { province: p, total: 0, byComp: {}, countByComp: {}, count: 0, noCost: 0 } as ProvinceMoney]));
+    for (const a of relevant) {
+      const r = out.get(planProv(a));
+      if (!r) continue;
+      const c = compOf(a.category).id;
+      r.count += 1;
+      r.countByComp[c] = (r.countByComp[c] ?? 0) + 1;
+      if (a.budget == null) r.noCost += 1;
+      r.total += a.budget ?? 0;
+      r.byComp[c] = (r.byComp[c] ?? 0) + (a.budget ?? 0);
+    }
+    return [...out.values()].filter((r) => r.count > 0 || !category);
+  }, [relevant, provinces, planProv, category]);
+  const topOffices = useMemo(() => {
+    const m = new Map<string, { key: string; office: string; province: string; budget: number; count: number }>();
+    for (const a of scoped) {
+      const k = officeKey(a);
+      const r = m.get(k) ?? { key: k, office: a.office || "Not given", province: planProv(a), budget: 0, count: 0 };
+      r.budget += a.budget ?? 0;
+      r.count += 1;
+      m.set(k, r);
+    }
+    return [...m.values()].filter((r) => r.budget > 0).sort((a, b) => b.budget - a.budget).slice(0, 8);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoped, planProv]);
+  const budgetTotal = scoped.reduce((s, a) => s + (a.budget ?? 0), 0);
+  const noCost = scoped.filter((a) => a.budget == null).length;
+  const dated = scoped.filter((a) => a.start_date).length;
+  const lguCount = new Set(scoped.map(officeKey)).size;
+  // places at risk that are only reached by interventions for their whole province
+  const wideOnly = useMemo(() => {
+    const size = new Map<string, number>();
+    for (const t of geo.gazetteer) size.set(t.province, (size.get(t.province) ?? 0) + 1);
+    const gaps = new Set(cov.gaps);
+    return vulnerable.filter((k) => {
+      const n = size.get(byKey.get(k)?.province ?? "") ?? 0;
+      return !gaps.has(k) && n > 1 && (actsByArea.get(k) ?? []).every((a) => a.area_keys.length >= n);
+    }).length;
+  }, [geo, vulnerable, cov.gaps, byKey, actsByArea]);
 
   const s = q.trim().toLowerCase();
   const rows = useMemo(() => {
@@ -778,24 +1003,18 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
       .map((k) => ({ key: k, atRisk: risk.has(k), gap: gaps.has(k) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, vulnerable, cov.gaps, geo, byArea, byKey, prov, s, actsByArea]);
-  // the activities table: every activity after the filters, in the province, matching the search
+  // the interventions table: after the filters, in the province, matching the search
   const tableRows = useMemo(
-    () => relevant.filter((a) => (!prov || a.area_keys.some(inProv))
-      && (!s || a.title.toLowerCase().includes(s) || (a.office ?? "").toLowerCase().includes(s)
-        || a.area_keys.some((k) => byKey.get(k)?.name.toLowerCase().includes(s)))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [relevant, prov, s, byKey],
+    () => scoped.filter((a) => !s || a.title.toLowerCase().includes(s) || (a.office ?? "").toLowerCase().includes(s)
+      || (a.fund_source ?? "").toLowerCase().includes(s) || a.area_keys.some((k) => byKey.get(k)?.name.toLowerCase().includes(s))),
+    [scoped, s, byKey],
   );
 
   const toggleStatus = (st: ActivityStatus) => setStatuses((xs) => (xs.includes(st) ? xs.filter((x) => x !== st) : [...xs, st]));
+  const pickProv = (p: string) => { setProv(p); setSelected(null); };
   const filtered = !!(prov || statuses.length || category || office || s);
   const reset = () => {
     setProv(""); setStatuses([]); setCategory(""); setOffice(""); setQ(""); setSelected(null);
-  };
-  const toList = (v?: View) => {
-    if (v) setView(v);
-    setTab("places");
-    listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const openInList = (k: string) => {
     if (prov && byKey.get(k)?.province !== prov) setProv("");
@@ -809,16 +1028,15 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
   };
 
   const loading = !error && (catalog === null || acts === null || (entry && !payload));
-  const total = ACTIVITY_STATUSES.reduce((sum, x) => sum + cov.counts[x.id], 0);
   const where = prov ? ` in ${prov}` : "";
   const mapsHref = `/?type=envi${entry ? `&p=${encodeURIComponent(entry.id)}` : ""}`;
   const towns = prov ? geo.gazetteer.filter((g) => g.province === prov).length : geo.gazetteer.length;
-  const pct = cov.vulnerable ? Math.round((cov.covered / cov.vulnerable) * 100) : 0;
   const sel = selected ? byKey.get(selected) : null;
   const selActs = selected ? actsByArea.get(selected) ?? [] : [];
   const selClass = selected ? byArea[selected] : null;
 
   return (
+    <TipContext.Provider value={setTip}>
     <div className="ad">
       <header className="topbar">
         <div className="logos">
@@ -827,13 +1045,12 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
           <img src="/logos/amia.webp" alt="AMIA – Adaptation and Mitigation Initiative in Agriculture" width={44} height={44} />
         </div>
         <div className="titles">
-          <h1>El Niño Action Plan Dashboard</h1>
-          <p>DA-RFO-CAR · AMIA Program</p>
+          <h1>El Niño Action Plan</h1>
+          <p>Cordillera Administrative Region</p>
         </div>
         <TopNav active="activities" mapsHref={mapsHref} />
         <button className="guide-btn" onClick={() => setHelp((h) => !h)} aria-expanded={help} aria-label="How to read this page">
-          <span aria-hidden>?</span>
-          <span className="guide-label">How to read</span>
+          Help
         </button>
       </header>
 
@@ -841,472 +1058,344 @@ export default function ActivitiesDashboard({ geo }: { geo: Gazetteer }) {
         {help && (
           <section className="ad-help">
             <h2>How to read this page</h2>
-            <ol>
-              <li>The page follows the latest <strong>El Niño Vulnerability Index (ENVI)</strong> map and finds the municipalities
-                that are <strong>at risk</strong> (High or Very High vulnerability).</li>
-              <li><strong>Green</strong> places already have an activity of the Department of Agriculture (to conduct, ongoing or done).
-                <strong> Red</strong> places are at risk but have no activity yet – they need attention first.</li>
-              <li><strong>Click a place</strong> on the map to see its activities beside the map. Use the <strong>filter bar</strong> –
-                province, status, type of activity, office or search – to narrow everything on the page. Bars and the status
-                chart can be clicked too.</li>
-              <li>“At risk” follows the map colours shown under <em>Counting as at risk</em>; tap <em>Change</em> to choose others.</li>
-            </ol>
-            <button className="btn" onClick={() => setHelp(false)}>Got it</button>
+            <p>
+              <strong>Budget</strong> comes from the El Niño Plan of Action of the Cordillera, put together from what the provinces and
+              municipalities submitted. Interventions without a cost are counted, but add nothing to the totals.
+            </p>
+            <p>
+              <strong>At risk</strong> means high or very high on the latest El Niño Vulnerability Index map. You can change which
+              classes count, above the map.
+            </p>
+            <p>
+              Choose a province, component or office in the bar, or click its name in any table, to narrow the whole page to it.
+            </p>
+            <button className="btn secondary" onClick={() => setHelp(false)}>Close</button>
           </section>
         )}
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
-        <section className="ad-hero">
-          <div className="ad-hero-text">
-            <p className="ad-kicker">El Niño Action Plan · El Niño Vulnerability Index (ENVI)</p>
-            {payload && acts ? (
-              <h2 className="ad-headline">
-                {cov.vulnerable === 0 ? (
-                  <>No municipality{where} is at risk on this map.</>
-                ) : (
-                  <>
-                    <b>{plural(cov.vulnerable, "municipality", "municipalities")}</b>{where} {cov.vulnerable === 1 ? "has" : "have"} high El Niño vulnerability.{" "}
-                    <span className="ok">{fmtNumber(cov.covered, 0)} {cov.covered === 1 ? "has" : "have"} an activity</span>
-                    {cov.gaps.length > 0 ? (
-                      <>, <span className="bad">{fmtNumber(cov.gaps.length, 0)} still {cov.gaps.length === 1 ? "needs" : "need"} one</span>.</>
-                    ) : (
-                      <> – every one is covered.</>
-                    )}
-                  </>
-                )}
-              </h2>
+        {/* ---------------------------------------------------- the plan in short --- */}
+        <section className="ad-lead">
+          <div>
+            {!acts ? (
+              <h2>{loading ? "Loading the action plan…" : "The action plan could not be loaded."}</h2>
+            ) : !allActs.length ? (
+              <h2>No interventions have been uploaded yet.</h2>
             ) : (
-              <h2 className="ad-headline">{loading ? "Loading…" : "No El Niño Vulnerability Index (ENVI) map has been published yet."}</h2>
-            )}
-            {payload && (
-              <div className="ad-hero-meta">
-                <span className="ad-chip">{payload.period.label}</span>
-                <span className="ad-chip">as of {fmtDate(payload.issued)}</span>
-                {issues.length > 1 && (
-                  <select value={entry?.id} onChange={(e) => setProductId(e.target.value)} aria-label="Issue">
-                    {issues.map((p) => (
-                      <option key={p.id} value={p.id}>Issue: {p.period.label}</option>
-                    ))}
-                  </select>
-                )}
-                {payload.layers.length > 1 && (
-                  <select value={layerId ?? ""} onChange={(e) => { setLayerId(e.target.value); setClasses(null); }} aria-label="Period">
-                    {payload.layers.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-                    {periodLayers(payload).length > 1 && <option value={ALL}>Worst month of the outlook</option>}
-                  </select>
-                )}
-              </div>
+              <>
+                <h2>{money(budgetTotal)} planned for El Niño in {prov || "the Cordillera"}</h2>
+                <p>
+                  The plan lists {nInt(scoped.length)} from {plural(lguCount, "office or LGU", "offices and LGUs")}
+                  {prov ? "" : " in the six provinces and Baguio City"}.
+                  {noCost > 0 && <> {fmtNumber(noCost, 0)} of them have no cost yet and are not in the total.</>}
+                </p>
+              </>
             )}
           </div>
-          {payload && acts && (
-            <div className="ad-hero-ring">
-              <Ring covered={cov.covered} total={cov.vulnerable} light />
-              <span>{cov.covered} of {cov.vulnerable} places at risk<br />have an activity</span>
-            </div>
+          {acts && payload && (
+            <dl className="ad-facts">
+              <div><dt>Municipalities at high El Niño risk</dt><dd>{cov.vulnerable} <small>of {towns}</small></dd></div>
+              <div><dt>With an intervention</dt><dd>{cov.covered}</dd></div>
+              {wideOnly > 0 && <div className="sub"><dt>only through province-wide ones</dt><dd>{wideOnly}</dd></div>}
+              <div className={cov.gaps.length ? "gap" : ""}><dt>Still without one</dt><dd>{cov.gaps.length}</dd></div>
+            </dl>
           )}
         </section>
 
-        {legend && (
-          <details className="ad-count-as">
-            <summary>
-              <span className="ad-count-label">Counting as at risk:</span>
-              {chosen.length ? chosen.map((c) => (
-                <span key={c} className="ad-pill">
-                  <i style={{ background: legend.classes.find((x) => x.label === c)?.color }} /> {className(c)}
-                </span>
-              )) : <span className="ad-pill">nothing chosen</span>}
-              <span className="ad-change">Change</span>
-            </summary>
-            <div className="ad-classes">
-              {legend.classes.map((c) => {
-                const on = chosen.includes(c.label);
-                return (
-                  <button key={c.label} className={on ? "on" : ""} aria-pressed={on}
-                    onClick={() => setClasses(on ? chosen.filter((x) => x !== c.label) : [...chosen, c.label])}>
-                    <i style={{ background: c.color }} aria-hidden />
-                    <span>{c.desc ?? c.label}</span>
-                    <b>{classCounts[c.label] ?? 0}</b>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="ad-note">Tap a colour of the map to count it as at risk or not. The number is how many places{where} have it.</p>
-          </details>
-        )}
-
-        {payload && acts && (
+        {acts && (
           <>
-            {/* one filter bar for the whole page */}
             <div className="ad-filters" role="search">
-              <label className="ad-search">
-                <Icon name="search" size={18} />
-                <input type="search" placeholder="Search a place, activity or office…" value={q} onChange={(e) => setQ(e.target.value)}
-                  aria-label="Search" />
-              </label>
-              <select value={prov} onChange={(e) => { setProv(e.target.value); setSelected(null); }} aria-label="Province" className={prov ? "on" : ""}>
+              <select value={prov} onChange={(e) => pickProv(e.target.value)} aria-label="Province" className={prov ? "on" : ""}>
                 <option value="">All provinces</option>
                 {provinces.map((p) => <option key={p}>{p}</option>)}
               </select>
-              <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Type of activity" className={category ? "on" : ""}>
-                <option value="">All types</option>
-                {categoriesAll.map((c) => <option key={c}>{c}</option>)}
+              <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Component" className={category ? "on" : ""}>
+                <option value="">All components</option>
+                {compsAll.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
-              <select value={office} onChange={(e) => setOffice(e.target.value)} aria-label="Office" className={office ? "on" : ""}>
-                <option value="">All offices</option>
-                {officesAll.map((c) => <option key={c}>{c}</option>)}
-              </select>
-              <div className="ad-chips" role="group" aria-label="Status">
-                {ACTIVITY_STATUSES.map((st) => (
-                  <button key={st.id} className={statuses.includes(st.id) ? "on" : ""} aria-pressed={statuses.includes(st.id)}
-                    onClick={() => toggleStatus(st.id)} style={{ ["--c" as string]: st.color }}>
-                    <i aria-hidden /> {st.label}
-                  </button>
+              <select value={office} onChange={(e) => setOffice(e.target.value)} aria-label="Office or LGU" className={office ? "on" : ""}>
+                <option value="">All offices and LGUs</option>
+                {officesAll.filter(([p]) => !prov || p === prov).map(([p, list]) => (
+                  <optgroup key={p} label={p}>
+                    {list.map((o) => <option key={o} value={`${p}::${o}`}>{o}</option>)}
+                  </optgroup>
                 ))}
-              </div>
-              {filtered && <button className="ad-reset" onClick={reset}>Reset filters</button>}
+              </select>
+              {filtered && <button className="ad-text" onClick={reset}>Clear filters</button>}
             </div>
 
-            <div className="ad-kpis">
-              <button className="ad-kpi as-button" onClick={() => toList("risk")}>
-                <span className="ad-kpi-icon warn"><Icon name="pin" /></span>
-                <span className="ad-kpi-v">{cov.vulnerable}</span>
-                <span className="ad-kpi-k">Places at risk</span>
-                <span className="ad-kpi-s">of {towns} municipalities{where}</span>
-              </button>
-              <button className="ad-kpi as-button" onClick={() => toList("covered")}>
-                <span className="ad-kpi-icon good"><Icon name="check" /></span>
-                <span className="ad-kpi-v good">{cov.covered}</span>
-                <span className="ad-kpi-k">Have an activity</span>
-                <span className="ad-kpi-bar" title={`${pct}%`}><span style={{ width: `${pct}%` }} /></span>
-              </button>
-              <button className={`ad-kpi as-button${cov.gaps.length ? " alert" : ""}`} onClick={() => toList("gaps")}>
-                <span className="ad-kpi-icon bad"><Icon name="alert" /></span>
-                <span className="ad-kpi-v bad">{cov.gaps.length}</span>
-                <span className="ad-kpi-k">Need attention</span>
-                <span className="ad-kpi-s">{cov.gaps.length ? "no activity yet – see list ›" : "all covered"}</span>
-              </button>
-              <button className="ad-kpi as-button" onClick={() => { setTab("activities"); listRef.current?.scrollIntoView({ behavior: "smooth" }); }}>
-                <span className="ad-kpi-icon"><Icon name="list" /></span>
-                <span className="ad-kpi-v">{total}</span>
-                <span className="ad-kpi-k">Activities</span>
-                <span className="ad-kpi-s">{cov.counts.ongoing} ongoing · {cov.counts.to_conduct} to conduct</span>
-              </button>
-              <div className="ad-kpi">
-                <span className="ad-kpi-icon"><Icon name="people" /></span>
-                <span className="ad-kpi-v">{fmtNumber(cov.farmers, 0)}</span>
-                <span className="ad-kpi-k">Farmers reached</span>
-                <span className="ad-kpi-s">
-                  {cov.fcas ? `and ${fmtNumber(cov.fcas, 0)} farmer group${cov.fcas === 1 ? "" : "s"} (FCA)` : "individual beneficiaries"}
-                </span>
-              </div>
-              <div className="ad-kpi" title={`₱${fmtNumber(cov.budget, 2)}`}>
-                <span className="ad-kpi-icon"><Icon name="peso" /></span>
-                <span className="ad-kpi-v">{money(cov.budget)}</span>
-                <span className="ad-kpi-k">Budget</span>
-                <span className="ad-kpi-s">for these activities</span>
-              </div>
-            </div>
-
-            {/* the map with the details of the place clicked */}
-            <section className="ad-card ad-map-card">
-              <header>
-                <h2>{measure === "ssl" ? `How self-sufficient is each province in ${cropLabel.toLowerCase()}?` : <>Where are the places at risk{where}?</>}</h2>
-                <p>Hover a place for a quick look; click it to see its activities. Colour it by coverage, by what was delivered, or by the rice and corn self-sufficiency of each province.</p>
-              </header>
-              <div className="ad-map-tools">
-                <span className="ad-map-tools-label">Colour the map by</span>
-                <div className="ad-seg" role="radiogroup" aria-label="Colour the map by">
-                  {MEASURES.filter((m) => m.id !== "ssl" || ssl).map((m) => (
-                    <button key={m.id} role="radio" aria-checked={measure === m.id} className={measure === m.id ? "on" : ""}
-                      onClick={() => setMeasure(m.id)}>
-                      {m.label}
-                    </button>
-                  ))}
+            {/* ------------------------------------------------------ budget --- */}
+            <section className="ad-section">
+              <SectionHead title="Budget by province" />
+              {perProvinceMoney.some((r) => r.total > 0) ? (
+                <BudgetTable rows={perProvinceMoney} picked={prov} onPick={(p) => pickProv(prov === p ? "" : p)}
+                  comp={category} onComp={(id) => setCategory(category === id ? "" : id)} />
+              ) : (
+                <p className="ad-empty">No budget recorded for the interventions{where} yet.</p>
+              )}
+              <div className="ad-two">
+                <div>
+                  <h3>Largest budgets{where}</h3>
+                  <TopOffices rows={topOffices} active={office} onPick={setOffice} />
                 </div>
-                {measure === "ssl" && ssl && (
-                  <div className="ad-seg small" role="radiogroup" aria-label="Crop">
-                    {SSL_CROPS.map((c) => (
-                      <button key={c.id} role="radio" aria-checked={sslCrop === c.id} className={sslCrop === c.id ? "on" : ""}
-                        onClick={() => setSslCrop(c.id)} title={hasSsl(ssl.crops[c.id]) ? undefined : "No figures in the uploaded file"}>
-                        {c.label}{hasSsl(ssl.crops[c.id]) ? "" : " (no data)"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {measure === "units" && (
-                  <select value={item} onChange={(e) => setItem(e.target.value)} aria-label="Item" className={item ? "on" : ""}>
-                    <option value="">All items (added together)</option>
-                    {items.map((t) => <option key={t}>{t}</option>)}
-                  </select>
-                )}
-              </div>
-              {measure === "ssl" && sslNow && (
-                <p className="ad-note">
-                  Self-sufficiency level (SSL {sslNow.ssl_year || "base year"}): how much of the {cropLabel.toLowerCase()} a
-                  province needs it produces itself. 100% = it produces all it consumes; below 100% (red) it relies on supply from
-                  other places; above 100% (green) it has a surplus.
-                </p>
-              )}
-              {measure === "ssl" && ssl && !hasSsl(sslNow) && (
-                <p className="ad-note warn">The uploaded file has no {cropLabel.toLowerCase()} SSL yet, so every province shows as no data.</p>
-              )}
-              {measure === "units" && !item && items.length > 1 && (
-                <p className="ad-note">Different items are added together – choose one item to compare places fairly.</p>
-              )}
-              <div className="ad-map-split">
-                <CoverageMap state={mapState} names={byKey} onPick={setSelected} selected={selected} province={prov} counts={countByArea}
-                  shade={shade} />
-                <aside className="ad-panel" aria-live="polite">
-                  {sel ? (
-                    <>
-                      <div className="ad-panel-head">
-                        <div>
-                          <h3>{sel.name}</h3>
-                          <p>{sel.province}</p>
-                        </div>
-                        <button className="ad-icon-btn" onClick={() => setSelected(null)} aria-label="Close"><Icon name="close" size={18} /></button>
-                      </div>
-                      <div className="ad-panel-tags">
-                        {selClass && <ClassDot label={`ENVI: ${className(selClass.class)}`} color={selClass.color} />}
-                        {shade && !shade.tip && <span className="ad-tag calm">{shade.label}: {shade.fmt(shade.values.get(selected!) ?? 0)}</span>}
-                        {shade?.tip && <span className="ad-tag calm">{shade.tip(selected!) ?? `${cropLabel} SSL: no data`}</span>}
-                        <span className={`ad-tag ${mapState[selected!] ?? "calm"}`}>
-                          {mapState[selected!] === "ok" ? "Has an activity" : mapState[selected!] === "bad" ? "Needs attention" : "Not at risk"}
-                        </span>
-                      </div>
-                      {selActs.length ? (
-                        <ul className="ad-list">{selActs.map((a) => <ActivityItem key={a.id} a={a} here={selected!} geo={geo} />)}</ul>
-                      ) : (
-                        <p className="ad-empty">No activity recorded for this place{filtered ? " (with the filters)" : ""} yet.</p>
-                      )}
-                      <button className="ad-link" onClick={() => openInList(selected!)}>Show in the list ›</button>
-                    </>
-                  ) : measure === "ssl" && sslNow ? (
-                    <SslPanel crop={cropLabel} data={sslNow} picked={prov} onPick={(p) => { setProv(prov === p ? "" : p); setSelected(null); }} />
-                  ) : (
-                    <>
-                      <h3>Need attention first</h3>
-                      <p className="ad-sub">Places at risk{where} without an activity yet. Click one – or a place on the map.</p>
-                      {cov.gaps.length ? (
-                        <ul className="ad-gaplist">
-                          {cov.gaps.slice(0, 8).map((k) => (
-                            <li key={k}>
-                              <button onClick={() => setSelected(k)}>
-                                <span className="ad-dot bad" aria-hidden />
-                                <strong>{byKey.get(k)?.name}</strong>
-                                <span>{byKey.get(k)?.province}</span>
-                                {byArea[k] && <ClassDot label={className(byArea[k].class)} color={byArea[k].color} />}
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <p className="ad-empty">Every place at risk{where} has an activity. 🎉</p>
-                      )}
-                      {cov.gaps.length > 8 && <button className="ad-link" onClick={() => toList("gaps")}>All {cov.gaps.length} places that need attention ›</button>}
-                    </>
+                <div>
+                  <h3>When interventions start{where}</h3>
+                  <MonthChart acts={scoped} />
+                  {dated < scoped.length && (
+                    <p className="ad-note">
+                      {fmtNumber(dated, 0)} of {fmtNumber(scoped.length, 0)} give a month or year. The others say “Immediate”, “Medium
+                      term” or nothing.
+                    </p>
                   )}
-                </aside>
+                </div>
               </div>
             </section>
 
-            <div className="ad-grid3">
-              <section className="ad-card">
-                <header>
-                  <h2>Status of the activities</h2>
-                  <p>In the places at risk{where}. Click a status to filter.</p>
-                </header>
-                <StatusDonut counts={cov.counts} active={statuses} onPick={toggleStatus} />
-              </section>
-              <section className="ad-card">
-                <header>
-                  <h2>By province</h2>
-                  <p>Places at risk: <b className="good-t">green</b> have an activity, <b className="bad-t">red</b> do not yet. Click a province.</p>
-                </header>
-                <ProvinceChart rows={perProvince} onPick={(p) => { setProv(p); setSelected(null); }} picked={prov} />
-              </section>
-              <section className="ad-card">
-                <header>
-                  <h2>Places in each map colour</h2>
-                  <p>{layers.length > 1 ? "Worst period of each place. " : ""}Faded colours are not counted as at risk.</p>
-                </header>
-                {legend && (
-                  <HBars items={legend.classes.map((c) => ({
-                    label: c.desc ?? c.label, value: classCounts[c.label] ?? 0, color: c.color, dim: !chosen.includes(c.label),
-                  }))} />
-                )}
-              </section>
-              <section className={`ad-card${hasDates ? "" : " half"}`}>
-                <header>
-                  <h2>Type of activities</h2>
-                  <p>Click a type to filter.</p>
-                </header>
-                {categories.length ? (
-                  <HBars items={categories.map(([label, value]) => ({ label, value, color: "#0b6237" }))}
-                    onPick={(c) => setCategory(category === c ? "" : c)} active={category} />
-                ) : <p className="ad-empty">No activities in the places at risk yet.</p>}
-              </section>
-              <section className={`ad-card${hasDates ? "" : " half"}`}>
-                <header>
-                  <h2>Implementing offices</h2>
-                  <p>Click an office to filter.</p>
-                </header>
-                {offices.length ? (
-                  <HBars items={offices.map(([label, value]) => ({ label, value, color: "#1565c0" }))}
-                    onPick={(o) => setOffice(office === o ? "" : o)} active={office} />
-                ) : <p className="ad-empty">No activities in the places at risk yet.</p>}
-              </section>
-              {hasDates && (
-                <section className="ad-card">
-                  <header>
-                    <h2>When do the activities start?</h2>
-                    <p>By the month they start.</p>
-                  </header>
-                  <MonthChart acts={atRiskActs} />
-                </section>
-              )}
-            </div>
+            {/* ---------------------------------------------------- coverage --- */}
+            {payload && (
+              <section className="ad-section">
+                <SectionHead title={measure === "ssl" ? `${cropLabel} self-sufficiency` : "Municipalities at risk"}>
+                  {measure === "ssl" ? "How much of what it eats each province grows itself." : (
+                    <>El Niño Vulnerability Index, {payload.period.label}, as of {fmtDate(payload.issued)}.</>
+                  )}
+                </SectionHead>
 
-            <section className="ad-card ad-list-card" ref={listRef}>
+                <div className="ad-map-tools">
+                  <label>
+                    Colour by
+                    <select value={measure} onChange={(e) => setMeasure(e.target.value as Measure)}>
+                      {MEASURES.filter((m) => (m.id !== "ssl" || ssl) && (m.id !== "beneficiaries" || relevant.some((a) => a.beneficiaries)))
+                        .map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
+                  {measure === "ssl" && ssl && (
+                    <label>
+                      Crop
+                      <select value={sslCrop} onChange={(e) => setSslCrop(e.target.value as SslCropId)}>
+                        {SSL_CROPS.map((c) => <option key={c.id} value={c.id}>{c.label}{hasSsl(ssl.crops[c.id]) ? "" : " (no data)"}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {measure === "units" && (
+                    <label>
+                      Item
+                      <select value={item} onChange={(e) => setItem(e.target.value)}>
+                        <option value="">All items (added together)</option>
+                        {items.map((t) => <option key={t}>{t}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {issues.length > 1 && (
+                    <label>
+                      Issue
+                      <select value={entry?.id} onChange={(e) => setProductId(e.target.value)}>
+                        {issues.map((p) => <option key={p.id} value={p.id}>{p.period.label}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {payload.layers.length > 1 && (
+                    <label>
+                      Period
+                      <select value={layerId ?? ""} onChange={(e) => { setLayerId(e.target.value); setClasses(null); }}>
+                        {payload.layers.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+                        {periodLayers(payload).length > 1 && <option value={ALL}>Worst month of the outlook</option>}
+                      </select>
+                    </label>
+                  )}
+                  {legend && measure !== "ssl" && (
+                    <fieldset className="ad-classes">
+                      <legend>Count as at risk</legend>
+                      {legend.classes.map((c) => {
+                        const on = chosen.includes(c.label);
+                        return (
+                          <label key={c.label}>
+                            <input type="checkbox" checked={on}
+                              onChange={() => setClasses(on ? chosen.filter((x) => x !== c.label) : [...chosen, c.label])} />
+                            {c.desc ?? c.label} <small>{classCounts[c.label] ?? 0}</small>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                  )}
+                </div>
+                {measure === "ssl" && ssl && !hasSsl(sslNow) && (
+                  <p className="ad-note warn">The uploaded file has no {cropLabel.toLowerCase()} figures yet.</p>
+                )}
+                {measure === "units" && !item && items.length > 1 && (
+                  <p className="ad-note">Different items are added together. Choose one item to compare places.</p>
+                )}
+                {measure === "budget" && (
+                  <p className="ad-note">The cost of an intervention in several municipalities is shared evenly between them.</p>
+                )}
+
+                <div className="ad-map-split">
+                  <CoverageMap state={mapState} names={byKey} onPick={setSelected} selected={selected} province={prov} counts={countByArea}
+                    shade={shade} />
+                  <aside className="ad-panel" aria-live="polite">
+                    {sel ? (
+                      <>
+                        <div className="ad-panel-head">
+                          <h3>{sel.name}{sel.province !== sel.name && <small>{sel.province}</small>}</h3>
+                          <button className="ad-text" onClick={() => setSelected(null)}>Back</button>
+                        </div>
+                        <p className="ad-panel-tags">
+                          {selClass && <ClassDot label={`${className(selClass.class)} vulnerability`} color={selClass.color} />}
+                          {shade && !shade.tip && <span>{shade.label}: {shade.fmt(shade.values.get(selected!) ?? 0)}</span>}
+                          {shade?.tip && <span>{shade.tip(selected!) ?? `${cropLabel} SSL: no data`}</span>}
+                        </p>
+                        {selActs.length ? (
+                          <>
+                            <p className="ad-panel-sum">
+                              {nInt(selActs.length)}, {money(selActs.reduce((x, a) => x + costShare(a), 0))}
+                              <small>The cost of an intervention in several municipalities is split evenly between them.</small>
+                            </p>
+                            <ul className="ad-list">{selActs.map((a) => <ActivityItem key={a.id} a={a} here={selected!} geo={geo} showStatus={multiStatus} />)}</ul>
+                          </>
+                        ) : (
+                          <p className="ad-empty">No intervention recorded here{filtered ? " with these filters" : " yet"}.</p>
+                        )}
+                        <button className="ad-text" onClick={() => openInList(selected!)}>Show in the full list</button>
+                      </>
+                    ) : measure === "ssl" && sslNow ? (
+                      <SslPanel crop={cropLabel} data={sslNow} picked={prov} onPick={(p) => pickProv(prov === p ? "" : p)} />
+                    ) : (
+                      <>
+                        <RiskTable rows={riskRows} names={byKey} onPick={setSelected} picked={prov}
+                          onProvince={(p) => pickProv(prov === p ? "" : p)} />
+                        <p className="ad-note">
+                          {cov.gaps.length > 0 && "Names in red have no intervention yet. "}
+                          A province-wide intervention counts for every municipality in the province.
+                        </p>
+                        {multiStatus && (
+                          <>
+                            <h3>Status in the places at risk</h3>
+                            <BarList items={ACTIVITY_STATUSES.map((x) => ({ id: x.id, label: x.label, value: cov.counts[x.id], color: x.color }))}
+                              active={statuses} onPick={(id) => toggleStatus(id as ActivityStatus)} />
+                          </>
+                        )}
+                      </>
+                    )}
+                  </aside>
+                </div>
+              </section>
+            )}
+
+            {/* ----------------------------------------------- interventions --- */}
+            <section className="ad-section" ref={listRef}>
+              <SectionHead title="All interventions" />
               <header className="ad-list-head">
                 <div className="ad-tabs" role="tablist" aria-label="List">
-                  <button role="tab" aria-selected={tab === "places"} className={tab === "places" ? "on" : ""} onClick={() => setTab("places")}>
-                    By place
-                  </button>
                   <button role="tab" aria-selected={tab === "activities"} className={tab === "activities" ? "on" : ""} onClick={() => setTab("activities")}>
-                    All activities <span className="ad-badge">{tableRows.length}</span>
+                    Table
+                  </button>
+                  <button role="tab" aria-selected={tab === "places"} className={tab === "places" ? "on" : ""} onClick={() => setTab("places")}
+                    disabled={!payload}>
+                    By municipality
                   </button>
                 </div>
+                <input type="search" placeholder="Search by name, place, office or fund" value={q}
+                  onChange={(e) => setQ(e.target.value)} aria-label="Search the interventions" />
+                {tab === "places" && payload && (
+                  <select value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Show">
+                    <option value="risk">At risk ({cov.vulnerable})</option>
+                    <option value="gaps">At risk, no intervention ({cov.gaps.length})</option>
+                    <option value="covered">At risk, with an intervention ({cov.covered})</option>
+                    <option value="all">All municipalities</option>
+                  </select>
+                )}
                 {tab === "activities" && tableRows.length > 0 && (
-                  <button className="ad-dl" onClick={() => {
-                    const url = URL.createObjectURL(new Blob([csvOf(tableRows, geo)], { type: "text/csv;charset=utf-8" }));
+                  <button className="btn secondary" onClick={() => {
+                    const url = URL.createObjectURL(new Blob([csvOf(tableRows, geo, planProv)], { type: "text/csv;charset=utf-8" }));
                     const a = document.createElement("a");
                     a.href = url;
-                    a.download = `el-nino-action-plan-activities${prov ? `-${prov.toLowerCase().replace(/\s+/g, "-")}` : ""}.csv`;
+                    a.download = `el-nino-action-plan-interventions${prov ? `-${prov.toLowerCase().replace(/\s+/g, "-")}` : ""}.csv`;
                     a.click();
                     URL.revokeObjectURL(url);
                   }}>
-                    <Icon name="download" size={18} /> Download CSV
+                    Download CSV
                   </button>
                 )}
               </header>
 
-              {tab === "places" ? (
-                <>
-                  <div className="ad-list-tools">
-                    <div className="ad-seg" role="radiogroup" aria-label="Show">
-                      {([
-                        ["risk", `At risk (${cov.vulnerable})`],
-                        ["gaps", `Need attention (${cov.gaps.length})`],
-                        ["covered", `Have activities (${cov.covered})`],
-                        ["all", "All places"],
-                      ] as [View, string][]).map(([v, label]) => (
-                        <button key={v} role="radio" aria-checked={view === v} className={view === v ? "on" : ""} onClick={() => setView(v)}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {rows.length === 0 ? (
-                    <p className="ad-empty">{view === "gaps" && !s ? "Every place at risk has an activity. 🎉" : "No place matches."}</p>
-                  ) : (
-                    <ul className="ad-provlist">
-                      {provinces.map((p) => {
-                        const group = rows.filter((r) => byKey.get(r.key)?.province === p);
-                        if (!group.length) return null;
-                        // opened by a click – or always while searching or showing one province
-                        const expanded = !!s || prov === p || openProvs.includes(p);
-                        const risk = group.filter((r) => r.atRisk).length;
-                        const gaps = group.filter((r) => r.gap).length;
-                        const actCount = new Set(group.flatMap((r) => (actsByArea.get(r.key) ?? []).map((a) => a.id))).size;
-                        const share = risk ? Math.round(((risk - gaps) / risk) * 100) : 0;
-                        return (
-                          <li key={p} className={`ad-provgroup${expanded ? " open" : ""}`}>
-                            <button className="ad-provgroup-head" aria-expanded={expanded}
-                              onClick={() => setOpenProvs((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]))}>
-                              <span className="ad-chev" aria-hidden>›</span>
-                              <span className="ad-provgroup-name">
-                                <strong>{p}</strong>
-                                <span>{plural(group.length, "municipality", "municipalities")}</span>
-                              </span>
-                              <span className="ad-provgroup-stats">
-                                {risk > 0 && <span className="ad-count" style={{ color: "#b45309", background: "#fff1e3" }}>{risk} at risk</span>}
-                                {gaps > 0 ? (
-                                  <span className="ad-none">{gaps} need{gaps === 1 ? "s" : ""} attention</span>
-                                ) : risk > 0 ? (
-                                  <span className="ad-count" style={{ color: GOOD, background: `${GOOD}1a` }}>all covered</span>
-                                ) : null}
-                                <span className="ad-muted">{plural(actCount, "activity", "activities")}</span>
-                              </span>
-                              {risk > 0 ? (
-                                <span className="ad-provgroup-bar" title={`${share}% of the places at risk have an activity`}>
-                                  <span style={{ width: `${share}%` }} />
-                                  <em>{share}%</em>
-                                </span>
-                              ) : <span className="ad-provgroup-bar empty" />}
-                            </button>
-                            {expanded && (
-                          <ul className="ad-areas">
-                            {group.map(({ key, atRisk, gap }) => {
-                        const g = byKey.get(key);
-                        const c = byArea[key];
-                        const list = actsByArea.get(key) ?? [];
-                        const counts = emptyCounts();
-                        for (const a of list) counts[a.status] += 1;
-                        return (
-                          <li key={key} id={`area-${key}`} className={atRisk ? (gap ? "bad" : "ok") : ""}>
-                            <details open={open === key} onToggle={(e) => {
-                              const isOpen = (e.target as HTMLDetailsElement).open;
-                              if (isOpen) setOpen(key);
-                              else if (open === key) setOpen(null);
-                            }}>
-                              <summary>
-                                <span className={`ad-dot ${atRisk ? (gap ? "bad" : "ok") : "calm"}`} aria-hidden />
-                                <span className="ad-area-name">
-                                  <strong>{g?.name ?? key}</strong>
-                                  <span>{g?.province}</span>
-                                </span>
-                                {c ? <ClassDot label={className(c.class)} color={c.color} /> : <span className="ad-muted">No data</span>}
-                                <span className="ad-counts">
-                                  {list.length === 0 ? (
-                                    <span className={atRisk ? "ad-none" : "ad-muted"}>{atRisk ? "Needs attention" : "No activity"}</span>
-                                  ) : (
-                                    ACTIVITY_STATUSES.filter((st) => counts[st.id]).map((st) => (
-                                      <span key={st.id} className="ad-count" style={{ color: st.color, background: `${st.color}1a` }}>
-                                        {counts[st.id]} {st.label.toLowerCase()}
-                                      </span>
-                                    ))
-                                  )}
-                                </span>
-                                <span className="ad-chev" aria-hidden>›</span>
-                              </summary>
-                              {list.length > 0 ? (
-                                <ul className="ad-list">{list.map((a) => <ActivityItem key={a.id} a={a} here={key} geo={geo} />)}</ul>
-                              ) : (
-                                <p className="ad-list ad-muted">No activity recorded for this place yet.</p>
-                              )}
-                            </details>
-                          </li>
-                        );
-                      })}
-                          </ul>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </>
+              {tab === "places" && payload ? (
+                rows.length === 0 ? (
+                  <p className="ad-empty">{view === "gaps" && !s ? "Every municipality at risk has an intervention." : "No municipality matches."}</p>
+                ) : (
+                  <>
+                  <p className="ad-note">The cost of an intervention in several municipalities is split evenly between them.</p>
+                  <ul className="ad-provlist">
+                    {provinces.map((p) => {
+                      const group = rows.filter((r) => byKey.get(r.key)?.province === p);
+                      if (!group.length) return null;
+                      // opened by a click – or always while searching or showing one province
+                      const expanded = !!s || prov === p || openProvs.includes(p);
+                      const gaps = group.filter((r) => r.gap).length;
+                      const actCount = new Set(group.flatMap((r) => (actsByArea.get(r.key) ?? []).map((a) => a.id))).size;
+                      return (
+                        <li key={p}>
+                          <button className="ad-prov-head" aria-expanded={expanded}
+                            onClick={() => setOpenProvs((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]))}>
+                            <strong>{p}</strong>
+                            <span>{plural(group.length, "municipality", "municipalities")}</span>
+                            <span>{nInt(actCount)}</span>
+                            <span className={gaps ? "bad-t" : ""}>{gaps ? `${gaps} without one` : ""}</span>
+                          </button>
+                          {expanded && (
+                            <ul className="ad-areas">
+                              {group.map(({ key, atRisk, gap }) => {
+                                const c = byArea[key];
+                                const list = actsByArea.get(key) ?? [];
+                                const counts = emptyCounts();
+                                for (const a of list) counts[a.status] += 1;
+                                const cost = list.reduce((x, a) => x + costShare(a), 0);
+                                return (
+                                  <li key={key} id={`area-${key}`}>
+                                    <details open={open === key} onToggle={(e) => {
+                                      const isOpen = (e.target as HTMLDetailsElement).open;
+                                      if (isOpen) setOpen(key);
+                                      else if (open === key) setOpen(null);
+                                    }}>
+                                      <summary>
+                                        <strong>{byKey.get(key)?.name ?? key}</strong>
+                                        {c ? <ClassDot label={className(c.class)} color={c.color} /> : <span className="ad-muted">No data</span>}
+                                        <span className={gap ? "bad-t" : ""}>
+                                          {list.length === 0
+                                            ? (atRisk ? "No intervention yet" : "None")
+                                            : multiStatus
+                                              ? ACTIVITY_STATUSES.filter((st) => counts[st.id]).map((st) => `${counts[st.id]} ${st.label.toLowerCase()}`).join(", ")
+                                              : nInt(list.length)}
+                                        </span>
+                                        <span className="num">{cost > 0 ? money(cost) : ""}</span>
+                                      </summary>
+                                      {open === key && (list.length > 0 ? (
+                                        <ul className="ad-list">{list.map((a) => <ActivityItem key={a.id} a={a} here={key} geo={geo} showStatus={multiStatus} />)}</ul>
+                                      ) : (
+                                        <p className="ad-empty">No intervention recorded here yet.</p>
+                                      ))}
+                                    </details>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  </>
+                )
               ) : (
-                <ActivitiesTable rows={tableRows} geo={geo} />
+                <ActivitiesTable rows={tableRows} geo={geo} planProv={planProv} showStatus={multiStatus} />
               )}
             </section>
           </>
         )}
         <footer className="ad-foot">
-          Department of Agriculture – Regional Field Office, Cordillera Administrative Region · AMIA Program
+          Department of Agriculture, Regional Field Office – Cordillera Administrative Region. AMIA Program.
         </footer>
       </main>
+      <Tooltip tip={tip} />
     </div>
+    </TipContext.Provider>
   );
 }

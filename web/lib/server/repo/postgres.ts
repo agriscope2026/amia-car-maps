@@ -14,10 +14,10 @@ const VERSION_FROM = `product_versions v join products p on p.id = v.product_id
 
 const ACTIVITY_COLS = `id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type,
   beneficiaries, budget, office,
-  remarks, source, created_by_email as created_by, created_at, updated_at`;
+  remarks, province, unit_name, fund_source, timeline, source_ref, source, created_by_email as created_by, created_at, updated_at`;
 const ACTIVITY_FIELDS = ["area_keys", "title", "category", "status", "hazard", "start_date", "end_date", "units",
   "beneficiary_type", "beneficiaries",
-  "budget", "office", "remarks"] as const;
+  "budget", "office", "remarks", "province", "unit_name", "fund_source", "timeline", "source_ref"] as const;
 
 const uid = (a: Actor) => (a.id && UUID_RE.test(a.id) ? a.id : null);
 
@@ -138,13 +138,16 @@ export const postgresRepo: Repo = {
   },
 
   async publish(id, actor) {
-    await tx(async (c) => {
+    return tx(async (c) => {
       const v = (await c.query(`select product_id, version, status, exports from product_versions where id = $1 for update`, [id])).rows[0];
       if (!v) throw new Error("Version not found");
       if (!v.exports?.downloads?.length) throw new Error("Generate the exports before publishing.");
-      await c.query(`update product_versions set status = 'archived' where product_id = $1 and status = 'published'`, [v.product_id]);
+      const old = await c.query(
+        `update product_versions set status = 'archived' where product_id = $1 and status = 'published' and id <> $2 returning id`,
+        [v.product_id, id]);
       await c.query(`update product_versions set status = 'published', published_at = now(), published_by = $2 where id = $1`, [id, uid(actor)]);
       await c.query(`update products set published_version = $2 where id = $1`, [v.product_id, v.version]);
+      return old.rows.map((r) => r.id as string);
     });
   },
 
@@ -219,7 +222,7 @@ export const postgresRepo: Repo = {
          select ${ACTIVITY_FIELDS.join(", ")}, $2, $3, $4
          from jsonb_to_recordset($1::jsonb) as x(area_keys text[], title text, category text, status text, hazard text,
            start_date date, end_date date, units numeric, beneficiary_type text, beneficiaries int, budget numeric,
-           office text, remarks text)`,
+           office text, remarks text, province text, unit_name text, fund_source text, timeline text, source_ref text)`,
         [JSON.stringify(rows), source, uid(actor), actor.email],
       );
     });

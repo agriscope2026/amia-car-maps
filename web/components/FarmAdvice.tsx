@@ -10,10 +10,8 @@ export function FarmAdvice({ texts }: { texts: Texts }) {
       <ul className="farm">
         {items.map((c) => (
           <li key={c.key}>
-            <span className="chip" style={{ background: c.color }}>
-              {c.crop.toUpperCase()}
-            </span>
-            <span>{texts[c.key]}</span>
+            <strong>{c.crop}</strong>
+            {texts[c.key]}
           </li>
         ))}
       </ul>

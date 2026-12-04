@@ -189,7 +189,7 @@ export default function Brief({ geo, productId, layerId, area, province: provPar
         <Link href="/">← Back to the map</Link>
         <span className="muted">Tip: in the print dialog choose “Save as PDF”, paper A4, margins default.</span>
         {zoom < 1 && <span className="brief-fit">Printed at {Math.round(zoom * 100)}% to fit one A4 page.</span>}
-        <button className="btn" onClick={() => window.print()}>🖨 Print / Save as PDF</button>
+        <button className="btn" onClick={() => window.print()}>Print / Save as PDF</button>
       </div>
 
       <article className="brief" ref={sheet} style={{ "--print-zoom": zoom } as React.CSSProperties}>
@@ -333,7 +333,7 @@ function MuniStatus({ payload, layer, areaKey, change, hasPrev, m, prevLabel }: 
             <span style={{ color: change.dir > 0 ? m.upColor : m.downColor }}>
               {change.dir > 0 ? "▲ Up" : "▼ Down"} from {change.from} ({change.dir > 0 ? m.up : m.down})
             </span>
-          ) : "● No change in class"}{" "}
+          ) : "No change in class"}{" "}
           since the {prevLabel} issue.
         </p>
       )}

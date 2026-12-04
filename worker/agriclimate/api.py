@@ -35,7 +35,7 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse, Response
 
-from . import activities, droughtcaster, ssl, exports, pagasa_tc, pagasa_seasonal, rainfall_feed, reference, storage, templates
+from . import activities, droughtcaster, plan_summary, ssl, exports, pagasa_tc, pagasa_seasonal, rainfall_feed, reference, storage, templates
 from .envi import config
 from .products import (crop_advice, drought, envi_product, rainfall_dekad, rainfall_seasonal, recommend,
                        reference_layers)
@@ -168,8 +168,10 @@ async def reference_upload(kind: str, file: UploadFile = File(...), settings: st
 @app.post("/activities/parse", dependencies=[Depends(auth)])
 async def activities_parse(file: UploadFile = File(...)):
     data, name = await _read(file)
-    # one workbook, two parts: the activities (first sheet) and the self-sufficiency figures (SSL sheet)
-    return {**activities.parse(data, name), "ssl": ssl.parse(data, name)}
+    # one workbook, two parts: the activities (first sheet) and the self-sufficiency figures (SSL sheet). The
+    # consolidated Plan of Action (sheet "Summary by Province") is read by its own parser.
+    parsed = plan_summary.parse(data, name) if plan_summary.is_plan_summary(data, name) else activities.parse(data, name)
+    return {**parsed, "ssl": ssl.parse(data, name)}
 
 
 # --------------------------------------------------------------------- jobs ---

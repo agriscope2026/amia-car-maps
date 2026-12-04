@@ -15,9 +15,9 @@ Administrative Region (DA-RFO-CAR), AMIA Program. It has two parts:
     (seasonal rainfall, drought and ENVI), with a circle legend.
   - Print maps follow the DA-RFO-CAR sample layouts in `sample data/`. The 10-day forecast has one map per
     day; seasonal rainfall one map per month (there are no 10-day or season total maps).
-- **El Niño Action Plan Dashboard:** the El Niño activities of DA and its partners in each municipality (to
+- **El Niño Action Plan:** the El Niño interventions of DA and its partners in each municipality (to
   conduct, ongoing, completed, postponed) next to the municipalities at risk on the latest ENVI map, with large
-  figures and charts. Staff enter activities by hand or import them from Excel. The same workbook gives the rice
+  figures and charts. Staff enter interventions by hand or import them from Excel. The same workbook gives the rice
   and corn self-sufficiency per province, shown as a *Self-sufficiency (SSL)* map (SSL %, with the projected loss).
 - **Special Farm Weather Outlook and Advisory (tropical cyclone):** made from the latest PAGASA Tropical Cyclone
   Bulletin, with the CAR municipalities under each wind signal on a map, PAGASA's track forecast image and a farm
@@ -80,7 +80,7 @@ creates or updates this admin in the local database on every start and prints it
 (`db:reset` on its own creates admin@example.com / admin-local-123, or `LOCALDB_ADMIN_EMAIL` / `LOCALDB_ADMIN_PASSWORD`.)
 
 - Add more users with `npm run db:user -- someone@da.gov.ph <password> editor` (or `admin`).
-- **Activities:** none are added automatically. Upload a list in Admin → Activities (Excel, see its template) or
+- **Interventions:** none are added automatically. Upload a list in Admin → Action plan (Excel, see its template) or
   encode them by hand.
 - Open psql with the command printed by `node scripts/localdb.mjs psql`.
 - Run `db:reset` again whenever you want a clean database.

@@ -110,7 +110,7 @@ export default function AreaDialog({ areaKey, geo, payload, layer, crops, change
             </p>
           </div>
           <button className="dlg-close" onClick={onClose} aria-label="Close (Esc)">
-            ✕
+            Close
           </button>
         </header>
 
@@ -138,7 +138,7 @@ export default function AreaDialog({ areaKey, geo, payload, layer, crops, change
                       {change.dir > 0 ? "▲" : "▼"} {change.dir > 0 ? "Up" : "Down"} from <strong>{change.from}</strong> to <strong>{change.to}</strong> ({change.dir > 0 ? m.up : m.down})
                     </span>
                   ) : (
-                    <span>● No change in class</span>
+                    <span>No change in class</span>
                   )}
                   <span className="dlg-muted"> since the {compared.issue} issue{compared.layer !== layer.label ? ` · ${compared.layer}` : ""}</span>
                 </div>
@@ -256,18 +256,18 @@ export default function AreaDialog({ areaKey, geo, payload, layer, crops, change
           {payload?.id && (
             <>
               <a className="btn secondary" href={brief(`area=${encodeURIComponent(areaKey)}`)} target="_blank" rel="noopener">
-                📄 Brief: {name}
+                Brief: {name}
               </a>
               {province && (
                 <a className="btn secondary" href={brief(`province=${encodeURIComponent(province)}`)} target="_blank" rel="noopener">
-                  📄 Brief: {province}
+                  Brief: {province}
                 </a>
               )}
             </>
           )}
           {onPhoto && (
             <button className="btn secondary" onClick={onPhoto}>
-              🖼 Open the map images
+              Open the map images
             </button>
           )}
           <button className="btn" onClick={onClose}>

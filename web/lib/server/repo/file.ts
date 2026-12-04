@@ -142,8 +142,13 @@ export const fileRepo: Repo = {
     const v = await this.getVersion(id);
     if (!v) throw new Error("Version not found");
     if (!v.exports?.downloads?.length) throw new Error("Generate the exports before publishing.");
+    const replaced: string[] = [];
     await saveDb((db) => {
-      for (const x of db.versions) if (x.product_id === v.product_id && x.status === "published") x.status = "archived";
+      for (const x of db.versions) {
+        if (x.id === id || x.product_id !== v.product_id || x.status !== "published") continue;
+        x.status = "archived";
+        replaced.push(x.id);
+      }
       const t = db.versions.find((x) => x.id === id)!;
       t.status = "published";
       t.published_at = new Date().toISOString();
@@ -152,6 +157,7 @@ export const fileRepo: Repo = {
       const demoId = slugFor(t.type, t.period.start).replace(/-(\d{4}-\d{2})-01$/, "-$1");
       if (!db.unpublishedDemo.includes(demoId)) db.unpublishedDemo.push(demoId);
     });
+    return replaced;
   },
 
   async unpublish(id) {

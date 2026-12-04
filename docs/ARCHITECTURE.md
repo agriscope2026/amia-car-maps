@@ -85,7 +85,7 @@ boundaries, legend presets) is in [`supabase/seed.sql`](../supabase/seed.sql).
 | `crops_tables`, `crop_values` | Standing crops per inventory date (ha) → crop overlay. |
 | `irrigation_sources` | Points (+ optional service-area polygons): NIS/CIS/SWIP/SSIP/dams. |
 | `products` | Product type + period (`period_start`/`period_end` dates, `period_kind`) + issue date. |
-| `product_versions` | Draft → published → archived, with texts, settings, method, summary, payload, inputs, validation, exports, label report, author, publisher. |
+| `product_versions` | Draft → published → unpublished (stored as `archived`). Publishing deletes the version it replaces. With texts, settings, method, summary, payload, inputs, validation, exports, label report, author, publisher. |
 | `product_values` | Municipality × layer (month / season / dekad) × variable, **with unit**, class and colour. |
 | `submissions` | Optional field-office submissions (schema only, see status). |
 | `activities` | Activities in one or more municipalities (`area_keys text[]`, each checked against `gazetteer` by a trigger): status (to conduct / ongoing / completed / postponed), the map they respond to, dates, beneficiaries, budget (PHP), office. Public read; staff write. ([`0005`](../supabase/migrations/0005_activities.sql), [`0006`](../supabase/migrations/0006_activity_areas.sql)) |

@@ -1,13 +1,23 @@
-import Link from "next/link";
+import TopNav from "@/components/TopNav";
 
 export const metadata = { title: "About & methodology – AMIA CAR MAPS" };
 
 export default function About() {
   return (
-    <main className="page">
-      <p>
-        <Link href="/">← Back to the map</Link>
-      </p>
+    <>
+    <header className="topbar">
+      <div className="logos">
+        <img src="/logos/da-car.webp" alt="Department of Agriculture – Cordillera Administrative Region" width={44} height={44} />
+        <img src="/logos/bagong-pilipinas.webp" alt="Bagong Pilipinas" width={47} height={44} />
+        <img src="/logos/amia.webp" alt="AMIA – Adaptation and Mitigation Initiative in Agriculture" width={44} height={44} />
+      </div>
+      <div className="titles">
+        <h1>AMIA CAR Maps</h1>
+        <p>Cordillera Administrative Region</p>
+      </div>
+      <TopNav active="about" />
+    </header>
+    <main className="page prose-page">
       <h1>About the maps &amp; methodology</h1>
       <p className="muted">
         AMIA CAR MAPS publishes climate-risk maps for the 77 municipalities and 6 provinces of the Cordillera
@@ -132,10 +142,11 @@ export default function About() {
           valid only for the period and areas stated. For official forecasts, refer to DOST-PAGASA.
         </p>
         <p className="small muted">
-          Basemaps: © Esri, HERE, Garmin, Maxar; © OpenStreetMap contributors; © OpenTopoMap (CC-BY-SA). Font: Montserrat (SIL Open Font
+          Basemaps: © Esri, HERE, Garmin, Maxar; © OpenStreetMap contributors; © OpenTopoMap (CC-BY-SA). Fonts: Source Sans 3 and Montserrat (SIL Open Font
           License).
         </p>
       </section>
     </main>
+    </>
   );
 }

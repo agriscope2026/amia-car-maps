@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
-import { PRODUCT_TYPES, type Gazetteer, type Texts } from "@/lib/types";
+import { PRODUCT_TYPES, versionStatus, type Gazetteer, type Texts } from "@/lib/types";
 import { fmtDate } from "@/lib/format";
 import { Legend } from "@/components/Legend";
 import { Downloads } from "@/components/Downloads";
@@ -107,7 +107,7 @@ export default function VersionEditor({ version, role, geo }: { version: any; ro
 
   const publish = () =>
     run("publish", async () => {
-      if (!confirm("Publish this version to the public dashboard? Any earlier published version of this product will be archived.")) return;
+      if (!confirm("Publish this version to the public dashboard? It replaces the version that is there now; the old version and its files are deleted.")) return;
       await api(`/api/admin/versions/${version.id}/publish`, { method: "POST" });
       window.location.reload();
     });
@@ -125,13 +125,13 @@ export default function VersionEditor({ version, role, geo }: { version: any; ro
   return (
     <main className="page">
       <p>
-        <a href="/admin">← Products</a>
+        <a href="/admin">← Maps</a>
       </p>
       <h1>
         {typeLabel} · {payload.period.label}
       </h1>
       <p className="muted">
-        As of {fmtDate(payload.issued)} · version {version.version} · <span className={`status ${version.status}`}>{version.status}</span> · by {version.author}
+        As of {fmtDate(payload.issued)} · version {version.version} · <span className={`status ${version.status}`}>{versionStatus(version.status)}</span> · by {version.author}
         {payload.method?.fetched_from && <> · from the feed {payload.method.fetched_from}</>}
       </p>
       {error && <p className="msg err" role="alert">{error}</p>}
@@ -167,7 +167,7 @@ export default function VersionEditor({ version, role, geo }: { version: any; ro
         )}
         {!editable && (
           <p className="msg warn">
-            {live ? "Only administrators can edit a published version." : "Archived versions are read-only."}
+            {live ? "Only administrators can edit a published version." : "Unpublished versions are read-only."}
           </p>
         )}
         <div className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
@@ -329,13 +329,13 @@ export default function VersionEditor({ version, role, geo }: { version: any; ro
             Unpublish
           </button>
         ) : (
-          <p className="muted">Archived – no longer on the dashboard.</p>
+          <p className="muted">Unpublished. This version is no longer on the dashboard.</p>
         )}
         {role === "admin" && version.status !== "published" && (
           <div className="danger-zone">
             <h3>Delete this version</h3>
-            <p className="help">Removes this {version.status} version and its maps permanently. Published versions must be unpublished first.</p>
-            <DeleteVersionButton id={version.id} label={`version ${version.version} (${version.status})`} />
+            <p className="help">Removes this {versionStatus(version.status)} version and its maps permanently. Published versions must be unpublished first.</p>
+            <DeleteVersionButton id={version.id} label={`version ${version.version} (${versionStatus(version.status)})`} />
           </div>
         )}
       </section>

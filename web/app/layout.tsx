@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "./plan.css";
 
 export const metadata: Metadata = {
   title: "AMIA CAR MAPS",
@@ -14,8 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head>
-        <link rel="preload" href="/fonts/Montserrat-Regular.woff2" as="font" type="font/woff2" crossOrigin="" />
-        <link rel="preload" href="/fonts/Montserrat-SemiBold.woff2" as="font" type="font/woff2" crossOrigin="" />
+        <link rel="preload" href="/fonts/SourceSans3-latin.woff2" as="font" type="font/woff2" crossOrigin="" />
       </head>
       <body>
         <a href="#main-content" className="skip">

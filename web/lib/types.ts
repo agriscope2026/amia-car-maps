@@ -1,5 +1,6 @@
 export type ProductType = "envi" | "rainfall_dekad" | "rainfall_seasonal" | "drought" | "tc_advisory";
-export type Status = "draft" | "published" | "archived";
+export type Status = "draft" | "published" | "archived"; // archived = taken off the dashboard
+export const versionStatus = (s: Status) => (s === "archived" ? "unpublished" : s);
 
 export const PRODUCT_TYPES: { id: ProductType; label: string; short: string }[] = [
   { id: "envi", label: "El Niño Vulnerability Index (ENVI)", short: "ENVI" },

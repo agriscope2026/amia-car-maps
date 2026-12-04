@@ -56,9 +56,10 @@ export interface Repo {
   createDraft(payload: Payload, settings: Record<string, any>, actor: Actor): Promise<VersionRecord>;
   /** Edit a draft – or, with allowPublished, a published version (texts go live immediately). */
   updateDraft(id: string, patch: DraftPatch, allowPublished?: boolean): Promise<void>;
-  publish(id: string, actor: Actor): Promise<void>;
+  /** Put a version on the dashboard. Returns the ids of the versions it replaced (now off the dashboard). */
+  publish(id: string, actor: Actor): Promise<string[]>;
   unpublish(id: string): Promise<void>;
-  /** Permanently delete an archived (or draft) version; the product goes too when it has no versions left. */
+  /** Permanently delete an unpublished (or draft) version; the product goes too when it has no versions left. */
   deleteVersion(id: string): Promise<void>;
   saveCrops(c: CropsLayer, actor: Actor): Promise<void>;
   setCropColors(colors: Record<string, string>): Promise<void>;

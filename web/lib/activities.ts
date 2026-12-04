@@ -57,6 +57,12 @@ export interface Activity {
   budget: number | null; // PHP
   office: string | null; // implementing office / unit
   remarks: string | null;
+  // from the consolidated Plan of Action (summary by province); null on older or hand-entered rows
+  province?: string | null; // the plan's province, e.g. "Abra", "Baguio City"
+  unit_name?: string | null; // what one unit is: set, rolls, kg …
+  fund_source?: string | null; // DA, DA/PLGU, MLGU …
+  timeline?: string | null; // as written, e.g. "October 2026-February 2027"
+  source_ref?: string | null; // sheet!row of the original submission
   source: string | null; // "manual" or the uploaded file name
   created_by: string | null; // email
   created_at: string;
@@ -91,7 +97,7 @@ export const activityInput = z
       .min(1, "Choose at least one municipality.")
       .max(500)
       .transform((ks) => [...new Set(ks)].sort()), // checked against the gazetteer on save
-    title: z.string().trim().min(1, "Enter the activity.").max(300),
+    title: z.string().trim().min(1, "Enter the intervention.").max(300),
     category: text(100),
     status: z.enum(ACTIVITY_STATUSES.map((s) => s.id) as [ActivityStatus, ...ActivityStatus[]]),
     hazard: z.enum(ACTIVITY_HAZARDS.map((h) => h.id) as [ActivityHazard, ...ActivityHazard[]]).default("general"),
@@ -106,6 +112,11 @@ export const activityInput = z
     budget: amount,
     office: text(200),
     remarks: text(1000),
+    province: text(60),
+    unit_name: text(80),
+    fund_source: text(200),
+    timeline: text(200),
+    source_ref: text(80),
   })
   .refine((a) => !a.start_date || !a.end_date || a.start_date <= a.end_date, {
     message: "The end date is before the start date.",
@@ -114,14 +125,14 @@ export const activityInput = z
 export type ActivityInput = z.output<typeof activityInput>;
 
 const FIELD_NAMES: Record<string, string> = {
-  area_keys: "Places", title: "Activity", category: "Category", status: "Status", hazard: "Map", start_date: "Start date",
+  area_keys: "Places", title: "Intervention", category: "Category", status: "Status", hazard: "Map", start_date: "Start date",
   end_date: "End date", units: "No. of units", beneficiary_type: "Beneficiary type", beneficiaries: "Beneficiaries", budget: "Budget", office: "Office", remarks: "Remarks",
 };
 
 /** First validation message of a zod error, e.g. "title: Enter the activity." */
 export function firstIssue(e: z.ZodError): string {
   const i = e.issues[0];
-  if (!i) return "Invalid activity.";
+  if (!i) return "Invalid intervention.";
   const field = String(i.path[0] ?? "");
   const name = FIELD_NAMES[field] ?? field;
   return name ? `${name}: ${i.message}` : i.message;

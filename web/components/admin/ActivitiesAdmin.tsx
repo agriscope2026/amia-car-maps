@@ -25,6 +25,8 @@ type Form = {
   budget: string;
   office: string;
   remarks: string;
+  // the Plan of Action details (province, unit, fund source, timeline, source ref): not edited here, kept on save
+  plan?: Pick<Activity, "province" | "unit_name" | "fund_source" | "timeline" | "source_ref">;
 };
 
 // every activity is part of the El Niño action plan (hazard "envi")
@@ -38,13 +40,14 @@ const toInput = (f: Form) => ({
   area_keys: f.area_keys, title: f.title, category: f.category, status: f.status, hazard: f.hazard,
   start_date: f.start_date, end_date: f.end_date, units: num(f.units), beneficiary_type: f.beneficiary_type || null,
   beneficiaries: num(f.beneficiaries), budget: num(f.budget),
-  office: f.office, remarks: f.remarks,
+  office: f.office, remarks: f.remarks, ...f.plan,
 });
 const fromActivity = (a: Activity): Form => ({
   area_keys: a.area_keys, title: a.title, category: a.category ?? "", status: a.status, hazard: a.hazard,
   start_date: a.start_date ?? "", end_date: a.end_date ?? "", units: a.units?.toString() ?? "",
   beneficiary_type: a.beneficiary_type ?? "", beneficiaries: a.beneficiaries?.toString() ?? "",
   budget: a.budget?.toString() ?? "", office: a.office ?? "", remarks: a.remarks ?? "",
+  plan: { province: a.province, unit_name: a.unit_name, fund_source: a.fund_source, timeline: a.timeline, source_ref: a.source_ref },
 });
 
 /** The self-sufficiency (SSL) part of the workbook: SSL per province, rice and corn (and the projected loss when the
@@ -258,7 +261,7 @@ function Importer({ onSaved }: { onSaved: () => void }) {
 
   const send = async (save: boolean) => {
     if (!file) return;
-    if (save && replace && !confirm("Replace ALL current activities with this file? The current list will be removed.")) return;
+    if (save && replace && !confirm("Replace ALL current interventions with this file? The current list will be removed.")) return;
     setBusy(true);
     setError(null);
     try {
@@ -280,20 +283,20 @@ function Importer({ onSaved }: { onSaved: () => void }) {
     <section>
       <h2>Import from Excel</h2>
       <p className="muted small">
-        The action plan workbook: its first sheet lists the activities, and a sheet “PROJECTED PDN LOSS AND SSL” (if present)
-        gives the rice and corn self-sufficiency per province for the SSL map – both are read from the same file. Activities:
-        one row per activity: MUNICIPALITY, ACTIVITY and STATUS (To conduct, Ongoing, Completed, Postponed), plus optional
+        The action plan workbook: its first sheet lists the interventions, and a sheet “PROJECTED PDN LOSS AND SSL” (if present)
+        gives the rice and corn self-sufficiency per province for the SSL map – both are read from the same file. Interventions:
+        one row per intervention: MUNICIPALITY, ACTIVITY and STATUS (To conduct, Ongoing, Completed, Postponed), plus optional
         PROVINCE, CATEGORY, START_DATE, END_DATE,
         BENEFICIARIES, BUDGET_PHP, OFFICE and REMARKS. For several places, separate them with “;” (e.g. Bangued; Tayum), or
         write All in MUNICIPALITY for every municipality of the PROVINCE(s) given (All in both for the whole CAR). Names are
         matched like the map inputs. Validate first, then save. Missing or unreadable details are warnings (named by row): the
-        row is still imported with that detail empty; only rows without an activity or a place are skipped.
+        row is still imported with that detail empty; only rows without an intervention or a place are skipped.
       </p>
       <div className="row">
         <input
           type="file"
           accept=".xlsx,.xls,.xlsm,.csv"
-          aria-label="Activities file"
+          aria-label="Interventions file"
           onChange={(e) => {
             setFile(e.target.files?.[0] ?? null);
             setRes(null);
@@ -303,7 +306,7 @@ function Importer({ onSaved }: { onSaved: () => void }) {
       </div>
       <label className="check" style={{ marginTop: 8 }}>
         <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
-        <span>Replace all current activities with this file (otherwise the rows are added to the list)</span>
+        <span>Replace all current interventions with this file (otherwise the rows are added to the list)</span>
       </label>
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn secondary" disabled={!file || busy} onClick={() => send(false)}>
@@ -317,9 +320,9 @@ function Importer({ onSaved }: { onSaved: () => void }) {
       {error && <p className="msg err">{error}</p>}
       {res && (res.saved > 0 || res.ssl_saved) && (
         <p className="msg ok">
-          Saved{res.saved > 0 ? ` ${res.saved} activities` : ""}{res.saved > 0 && res.ssl_saved ? " and" : ""}
+          Saved{res.saved > 0 ? ` ${res.saved} interventions` : ""}{res.saved > 0 && res.ssl_saved ? " and" : ""}
           {res.ssl_saved ? " the self-sufficiency (SSL) figures – the SSL map of the action plan is updated" : ""}.
-          {!res.ok && res.ssl_saved ? " The activity rows were not saved: fix the errors below and import again." : ""}
+          {!res.ok && res.ssl_saved ? " The intervention rows were not saved: fix the errors below and import again." : ""}
           {res.ok && res.ssl && !res.ssl.ok ? " The SSL sheet was not saved (see below)." : ""}
         </p>
       )}
@@ -334,7 +337,7 @@ function Importer({ onSaved }: { onSaved: () => void }) {
           ))}
           {res.ok && !res.saved && (
             <p className="msg ok">
-              {`Activities valid: ${res.count} activities in ${rep.municipalities} municipalities`}
+              {`Valid: ${res.count} interventions in ${rep.municipalities} municipalities`}
               {!res.saved &&
                 ` (${ACTIVITY_STATUSES.map((s) => `${rep.by_status?.[s.id] ?? 0} ${s.label.toLowerCase()}`).join(", ")}).`}
             </p>
@@ -346,7 +349,7 @@ function Importer({ onSaved }: { onSaved: () => void }) {
                   <tr>
                     <th>Row</th>
                     <th>Places</th>
-                    <th>Activity</th>
+                    <th>Intervention</th>
                     <th>Status</th>
                     <th>Dates</th>
                   </tr>
@@ -404,7 +407,7 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
     try {
       if (editing) await api(`/api/admin/activities/${editing}`, { method: "PUT", json: toInput(form) });
       else await api("/api/admin/activities", { method: "POST", json: toInput(form) });
-      setMsg({ kind: "ok", text: editing ? "Activity updated." : `Added: ${form.title}.` });
+      setMsg({ kind: "ok", text: editing ? "Intervention updated." : `Added: ${form.title}.` });
       // keep the place and status for the next entry, clear the rest
       setForm(editing ? EMPTY : { ...EMPTY, area_keys: form.area_keys, status: form.status, hazard: form.hazard });
       setEditing(null);
@@ -449,7 +452,7 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
   return (
     <>
       <section id="encode">
-        <h2>{editing ? "Edit activity" : "Add an activity"}</h2>
+        <h2>{editing ? "Edit intervention" : "Add an intervention"}</h2>
         <form onSubmit={save}>
           <div className="form-grid">
             <div className="field" style={{ gridColumn: "1 / -1" }}>
@@ -457,7 +460,7 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
               <AreaPicker towns={geo.gazetteer} value={form.area_keys} onChange={(keys) => setForm((f) => ({ ...f, area_keys: keys }))} />
             </div>
             <div className="field" style={{ gridColumn: "1 / -1" }}>
-              <label htmlFor="a-title">Activity *</label>
+              <label htmlFor="a-title">Intervention *</label>
               <input id="a-title" required maxLength={300} value={form.title} onChange={(e) => set("title", e.target.value)}
                 placeholder="e.g. Distribution of drought-tolerant rice seeds" />
             </div>
@@ -522,7 +525,7 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
             </div>
           </div>
           <div className="row" style={{ marginTop: 12 }}>
-            <button className="btn" disabled={busy || !form.area_keys.length}>{editing ? "Save changes" : "Add activity"}</button>
+            <button className="btn" disabled={busy || !form.area_keys.length}>{editing ? "Save changes" : "Add intervention"}</button>
             {editing && (
               <button type="button" className="btn secondary" onClick={() => { setEditing(null); setForm(EMPTY); }}>
                 Cancel
@@ -538,10 +541,10 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
       <SslEditor geo={geo} refresh={sslKey} />
 
       <section>
-        <h2>Activities {list ? `(${list.length})` : ""}</h2>
+        <h2>Interventions {list ? `(${list.length})` : ""}</h2>
         <div className="row act-filters" style={{ marginBottom: 10 }}>
-          <input className="act-search" type="search" placeholder="Search activity, office, municipality…" value={q}
-            onChange={(e) => setQ(e.target.value)} aria-label="Search activities" />
+          <input className="act-search" type="search" placeholder="Search name, office, municipality" value={q}
+            onChange={(e) => setQ(e.target.value)} aria-label="Search interventions" />
           <select value={fProv} onChange={(e) => setFProv(e.target.value)} aria-label="Province">
             <option value="">All provinces</option>
             {provinces.map((p) => <option key={p}>{p}</option>)}
@@ -550,19 +553,19 @@ export default function ActivitiesAdmin({ geo }: { geo: Gazetteer }) {
             <option value="">All statuses</option>
             {ACTIVITY_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
-          <a href="/activities">View the El Niño Action Plan Dashboard →</a>
+          <a href="/activities">View the public page</a>
         </div>
         {list === null ? (
           <p className="muted">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="muted">{list.length ? "No activities match the filters." : "No activities yet. Add one above or import an Excel list."}</p>
+          <p className="muted">{list.length ? "No interventions match the filters." : "No interventions yet. Add one above or import an Excel list."}</p>
         ) : (
           <div className="table-scroll">
             <table className="data">
               <thead>
                 <tr>
                   <th>Places</th>
-                  <th>Activity</th>
+                  <th>Intervention</th>
                   <th>Status</th>
                   <th>Dates</th>
                   <th>Units</th>

@@ -26,7 +26,7 @@ export function Downloads({ items, currentLayer }: { items: Download[]; currentL
             <span className="dl-links">
               {files.map((f) => (
                 <a key={f.kind} href={href(f)} download title={f.label}>
-                  ⤓ {SHORT[f.kind ?? ""] ?? f.label}
+                  {SHORT[f.kind ?? ""] ?? f.label}
                 </a>
               ))}
             </span>
@@ -35,7 +35,7 @@ export function Downloads({ items, currentLayer }: { items: Download[]; currentL
       </ul>
       {zip && (
         <a className="btn dl-zip" href={href(zip)} download>
-          ⤓ {zip.label}
+          {zip.label}
         </a>
       )}
     </div>

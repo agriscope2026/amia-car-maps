@@ -16,11 +16,9 @@ export default async function ActivitiesAdminPage() {
     <>
       <AdminBar email={user.email} role={user.role} />
       <main className="page">
-        <h1>El Niño Action Plan – activities</h1>
+        <h1>El Niño Action Plan</h1>
         <p className="muted">
-          The El Niño Action Plan: activities in the municipalities – to conduct, ongoing, completed or postponed. They appear on
-          the public <a href="/activities">El Niño Action Plan Dashboard</a> next to the municipalities at risk on the latest El Niño
-          Vulnerability Index (ENVI) map as soon as they are saved.
+          Interventions saved here appear on the <a href="/activities">public action plan page</a> right away.
         </p>
         <ActivitiesAdmin geo={geo} />
       </main>

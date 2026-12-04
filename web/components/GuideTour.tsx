@@ -69,7 +69,7 @@ export const GUIDE_STEPS: GuideStep[] = [
     body: (
       <>
         <p>The newest issue is shown first. Open this list to see older issues.</p>
-        <p>If a map covers several days or months, choose one below it, or press <strong>▶</strong> to play through them.</p>
+        <p>If a map covers several days or months, choose one below it, or press <strong>Play</strong> to play through them.</p>
       </>
     ),
     panel: true,
@@ -94,7 +94,7 @@ export const GUIDE_STEPS: GuideStep[] = [
       <>
         <p>This card opened for the municipality you tapped. Its name and province are at the top, followed by its value on the map and what that level means.</p>
         <p>Scroll down the card for more: day-by-day or month-by-month values, indicators, standing crops and farm advice.</p>
-        <p className="tour-muted">Close it with <strong>✕</strong>, by tapping outside it, or with Esc.</p>
+        <p className="tour-muted">Close it with <strong>Close</strong>, by tapping outside it, or with Esc.</p>
       </>
     ),
     panel: false,
@@ -134,7 +134,7 @@ export const GUIDE_STEPS: GuideStep[] = [
     title: "8. Download the maps",
     body: (
       <>
-        <p>Tap <strong>⤓ PNG</strong> to download an image. The map you are viewing is highlighted.</p>
+        <p>Tap <strong>PNG</strong> to download an image. The map you are viewing is highlighted.</p>
         <p>The button at the bottom downloads every map in one ZIP file.</p>
       </>
     ),
@@ -306,7 +306,6 @@ export default function GuideTour({ onStep, onClose, demoTargets }: {
       {hole && step.tap && (
         <div className="tour-tap" style={{ top: hole.top + hole.height * 0.42, left: hole.left + hole.width / 2 }} aria-hidden>
           <span className="tour-ripple" />
-          <span className="tour-hand">👆</span>
         </div>
       )}
       <div
@@ -321,9 +320,6 @@ export default function GuideTour({ onStep, onClose, demoTargets }: {
         {arrow && <span className="tour-arrow" style={arrow} aria-hidden />}
         <div className="tour-count">
           Step {i + 1} of {steps.length}
-          <span className="tour-dots" aria-hidden>
-            {steps.map((_, n) => <span key={n} className={n === i ? "on" : ""} />)}
-          </span>
         </div>
         <h2 id="tour-title">{step.title}</h2>
         <div id="tour-body" className="tour-body">{step.body}</div>

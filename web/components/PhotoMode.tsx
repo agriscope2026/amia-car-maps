@@ -178,21 +178,21 @@ export default function PhotoMode({ payload, layerId, onLayer, onClose }: {
             {(["landscape", "portrait"] as const).map((v) => (
               <button key={v} role="radio" aria-checked={view === v} className={`photo-btn ${view === v ? "on" : ""}`} onClick={() => setView(v)}
                 title={v === "landscape" ? (tc ? "Facebook post (4:5)" : "Presentation (landscape)") : (tc ? "Print format (A4 page)" : "A4 poster (portrait)")}>
-                {v === "landscape" ? (tc ? "f" : "▭") : "▯"}<span className="photo-btn-label"> {v === "landscape" ? (tc ? "Facebook" : "Presentation") : (tc ? "Print format" : "A4")}</span>
+                {v === "landscape" ? (tc ? "Facebook" : "Presentation") : (tc ? "Print format" : "A4")}
               </button>
             ))}
           </div>
         )}
         {cur && (
           <a className="photo-btn" href={cur.pkg ?? cur.print ?? cur.src} download title={cur.pkg ? "Download PNG (high definition)" : "Download image"}>
-            ⤓<span className="photo-btn-label"> Download</span>
+            Download
           </a>
         )}
         <button className={`photo-btn ${details ? "on" : ""}`} onClick={() => setDetails((d) => !d)} aria-expanded={details} aria-controls="photo-side">
-          ☰<span className="photo-btn-label"> {details ? "Hide details" : "Details"}</span>
+          {details ? "Hide details" : "Details"}
         </button>
         <button className="photo-close" onClick={onClose} aria-label="Close photo mode (Esc)">
-          ✕<span className="photo-btn-label"> Close</span>
+          Close
         </button>
       </header>
 
@@ -215,15 +215,15 @@ export default function PhotoMode({ payload, layerId, onLayer, onClose }: {
         </figure>
 
         <aside className="photo-side" id="photo-side" hidden={!details}>
-          <button className="photo-side-close" onClick={() => setDetails(false)}>Hide details ▾</button>
+          <button className="photo-side-close" onClick={() => setDetails(false)}>Hide details</button>
           {cur && (
             <div className="row">
               <a className="btn" href={cur.pkg ?? cur.print ?? cur.src} download>
-                ⤓ {cur.pkg ? "PNG (high definition)" : "Download image"}
+                {cur.pkg ? "PNG (high definition)" : "Download image"}
               </a>
               {cur.pkg && cur.print && (
                 <a className="btn secondary" href={cur.print} download>
-                  ⤓ PDF
+                  PDF
                 </a>
               )}
             </div>

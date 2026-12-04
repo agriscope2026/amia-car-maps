@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentUser } from "@/lib/server/auth";
 import { listPublished, listVersions } from "@/lib/server/repo";
-import { PRODUCT_TYPES } from "@/lib/types";
+import { PRODUCT_TYPES, versionStatus } from "@/lib/types";
 import { fmtDate } from "@/lib/format";
 import { AdminBar } from "./AdminBar";
 import { DeleteVersionButton, FeedButton, TcAutoSwitch, UnpublishButton } from "./actions";
@@ -22,52 +22,9 @@ export default async function AdminHome() {
     <>
       <AdminBar email={user.email} role={user.role} />
       <main className="page">
-        <h1>Map products</h1>
+        <h1>Maps</h1>
         <section>
-          <h2>Create a product</h2>
-          <p className="muted">
-            Upload → validate → preview → edit text → generate exports → publish. The Special Farm Weather Outlook is made from
-            the latest PAGASA tropical cyclone bulletin instead of an upload.
-          </p>
-          <div className="row">
-            {PRODUCT_TYPES.map((t) => (
-              <Link key={t.id} className="btn secondary" href={`/admin/new/${t.id}`}>
-                + {t.id === "tc_advisory" ? "Special Farm Weather Outlook and Advisory (tropical cyclone)" : t.label}
-              </Link>
-            ))}
-          </div>
-          <h3>10-day rainfall feed</h3>
-          <p className="muted small">
-            Pulls the latest 10-day forecast (rainfall in mm per municipality) from the Cordillera weather API. The result
-            becomes a draft that still needs review and publishing.
-          </p>
-          <FeedButton />
-          <h3>Seasonal rainfall forecast from PAGASA</h3>
-          <p className="muted small">
-            Reads the latest CAR values (provincial forecast rainfall in mm and % of normal) from PAGASA&apos;s seasonal forecast
-            page. The values are read from PAGASA&apos;s table images, so check them against the image before publishing.
-          </p>
-          <FeedButton type="rainfall_seasonal" label="Fetch latest seasonal forecast from PAGASA" />
-          <h3>Special Farm Weather Outlook and Advisory (tropical cyclone)</h3>
-          <p className="muted small">
-            Reads the latest PAGASA Tropical Cyclone Bulletin: which CAR municipalities are under a wind signal, the storm&apos;s
-            position, movement and strength, and PAGASA&apos;s track forecast image. Makes a draft with a farm advisory, exported as
-            A4 pages and Facebook posts. Check the signals against PAGASA&apos;s bulletin before publishing.
-          </p>
-          <FeedButton type="tc_advisory" label="Fetch the latest PAGASA tropical cyclone bulletin" />
-          <h4>Automatic updating</h4>
-          <TcAutoSwitch initial={tcAuto} canEdit={user.role === "admin"} />
-          <h3>Recommendations from the banner programs</h3>
-          <p className="muted small">
-            An Excel form for the Rice, Corn, HVCDP, Livestock and other banner programs: farm recommendations per weather
-            condition (wind signal, heavy rainfall, rainfall forecast, drought, ENVI class, …), with Ilocano and other local
-            language translations.
-          </p>
-          <a className="btn secondary" href="/api/templates/recommendations">Download the recommendations template</a>
-        </section>
-
-        <section>
-          <h2>Versions</h2>
+          <h2>Published maps and drafts</h2>
           {versions.length === 0 ? (
             <p className="muted">No versions yet.</p>
           ) : (
@@ -94,14 +51,14 @@ export default async function AdminHome() {
                     <td>{v.issued ? fmtDate(v.issued) : ""}</td>
                     <td>v{v.version}</td>
                     <td>
-                      <span className={`status ${v.status}`}>{v.status}</span>
+                      <span className={`status ${v.status}`}>{versionStatus(v.status)}</span>
                     </td>
                     <td>{v.author}</td>
                     <td>{new Date(v.created_at).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}</td>
                     {user.role === "admin" && (
                       <td>
                         {v.status === "archived" && (
-                          <DeleteVersionButton id={v.id} label={`${typeLabel(v.type)} v${v.version} (archived)`} small />
+                          <DeleteVersionButton id={v.id} label={`${typeLabel(v.type)} v${v.version} (unpublished)`} small />
                         )}
                       </td>
                     )}
@@ -110,6 +67,46 @@ export default async function AdminHome() {
               </tbody>
             </table>
           )}
+        </section>
+
+        <section>
+          <h2>Make a new map</h2>
+          <p className="muted">Each new map starts as a draft. Check it, make the exports, then publish it.</p>
+          <ul className="make">
+            {PRODUCT_TYPES.filter((t) => t.id !== "tc_advisory").map((t) => (
+              <li key={t.id}>
+                <div>
+                  <strong>{t.label}</strong>
+                  {t.id === "rainfall_seasonal" && <p>PAGASA&apos;s values are read from table images, so check them before publishing.</p>}
+                </div>
+                <div className="row">
+                  {t.id === "rainfall_dekad" && <FeedButton label="Fetch latest forecast" />}
+                  {t.id === "rainfall_seasonal" && <FeedButton type="rainfall_seasonal" label="Fetch from PAGASA" />}
+                  <Link className="btn secondary" href={`/admin/new/${t.id}`}>Upload data</Link>
+                </div>
+              </li>
+            ))}
+            <li>
+              <div>
+                <strong>Special Farm Weather Outlook and Advisory (tropical cyclone)</strong>
+                <p>Made from the latest PAGASA bulletin. Check the wind signals against the bulletin before publishing.</p>
+              </div>
+              <FeedButton type="tc_advisory" label="Fetch latest bulletin" />
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Automatic cyclone advisories</h2>
+          <TcAutoSwitch initial={tcAuto} canEdit={user.role === "admin"} />
+        </section>
+
+        <section>
+          <h2>Farm recommendations form</h2>
+          <p className="muted">
+            An Excel form for the banner programs to fill in: advice per weather condition, with local language translations.
+          </p>
+          <a className="btn secondary" href="/api/templates/recommendations">Download the form</a>
         </section>
 
         {demo.length > 0 && (

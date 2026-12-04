@@ -2,7 +2,7 @@ import { assertSameOrigin, errorResponse, HttpError, requireRole } from "@/lib/s
 import { audit, getVersion } from "@/lib/server/repo";
 import { publishDraft } from "@/lib/server/versionOps";
 
-/** Admins publish a draft: earlier published versions of the same product are archived. */
+/** Admins publish a draft: the published version of the same product is deleted and replaced. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     await assertSameOrigin();

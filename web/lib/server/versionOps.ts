@@ -18,7 +18,7 @@ export async function attachJobExports(versionId: string, jobId: string, job: an
   await pruneVersionFiles(versionId, job.manifest, v.status === "published").catch((e) => console.error("prune failed:", e));
 }
 
-/** Publish a draft whose exports are ready: earlier published versions of the same product are archived. */
+/** Publish a draft whose exports are ready: the published version of the same product is deleted and replaced. */
 export async function publishDraft(id: string, actor: Actor | string) {
   const v = await getVersion(id);
   if (!v) throw new Error("Not found");

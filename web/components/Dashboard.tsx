@@ -231,7 +231,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
         onClick={() => pickType(t.id)}
       >
         {t.short}
-        {isNew(t.id) && <span className="new-badge" aria-label="new update">NEW</span>}
+        {isNew(t.id) && <span className="new-badge">updated</span>}
       </button>
     );
   });
@@ -250,8 +250,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
         </div>
         <TopNav active="maps" />
         <button className="guide-btn" data-tour="help" onClick={openTour} aria-label="How to use this site">
-          <span aria-hidden>?</span>
-          <span className="guide-label">How to use</span>
+          Help
         </button>
       </header>
 
@@ -265,7 +264,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
                 const has = available.some((a) => a.id === t.id);
                 return (
                   <option key={t.id} value={t.id} disabled={!has}>
-                    {t.label}{has ? "" : " – not available yet"}{isNew(t.id) ? " · NEW" : ""}
+                    {t.label}{has ? "" : " – not available yet"}
                   </option>
                 );
               })}
@@ -274,30 +273,18 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
           <div className="map-notices">
             {updates.length > 0 && !state.photo && (
               <div className="update-notice" role="status" aria-live="polite">
-                <span className="update-bell" aria-hidden>🔔</span>
-                <div className="update-body">
-                  <strong>{updates.length === 1 ? "New update" : `${updates.length} new updates`}</strong>
-                  <ul>
-                    {updates.map((u) => (
-                      <li key={u.id}>
-                        <button onClick={() => openUpdate(u)} title={u.type === type ? "Mark as seen" : "Open this map"}>
-                          <span className="update-name">{PRODUCT_TYPES.find((t) => t.id === u.type)?.short}</span>
-                          <span className="update-period">{u.period.label}</span>
-                          <span className="update-date">updated {fmtDate(updatedOn(u))}</span>
-                          {u.type === type ? <span className="update-here">on screen</span> : <span className="update-go">View ▸</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <button className="update-close" onClick={() => markSeen()} aria-label="Dismiss: mark all updates as seen">
-                  ✕
-                </button>
+                <span>New since your last visit:</span>
+                {updates.map((u) => (
+                  <button key={u.id} onClick={() => openUpdate(u)} title={`${u.period.label}, updated ${fmtDate(updatedOn(u))}`}>
+                    {PRODUCT_TYPES.find((t) => t.id === u.type)?.short}
+                  </button>
+                ))}
+                <button className="update-close" onClick={() => markSeen()}>Dismiss</button>
               </div>
             )}
             {payload?.synthetic && (
               <div className="banner" role="note">
-                Demo data – synthetic values for testing, not an official forecast.
+                Demo data for testing. Not an official forecast.
               </div>
             )}
           </div>
@@ -320,13 +307,13 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
           />
           {photos.length > 0 && (
             <button className="photo-open" data-tour="photo" onClick={() => set({ photo: true })} title="See the finished map images with the recommendations">
-              🖼 Photo mode{payload?.type === "envi" && <span className="photo-open-more"> – presentation &amp; recommendations</span>}
+              Photo mode
             </button>
           )}
           {layer && (
             <div className={`map-legend ${legendOpen ? "" : "folded"}`} aria-hidden={sheetOpen}>
               <button className="map-legend-toggle" onClick={() => setLegendOpen((o) => !o)} aria-expanded={legendOpen}>
-                {legendOpen ? "Hide legend ▾" : "Legend ▸"}
+                {legendOpen ? "Hide" : "Show legend"}
               </button>
               {legendOpen && <Legend layer={layer} compact />}
             </div>
@@ -336,7 +323,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
         <aside ref={panelRef} className={`panel ${sheetOpen ? "open" : ""}`} aria-label="Map controls and information">
           <button className="sheet-handle" onClick={() => setSheetOpen((o) => !o)} aria-expanded={sheetOpen}>
             <span className="grip" aria-hidden />
-            {sheetOpen ? "Swipe down or tap to hide" : `${PRODUCT_TYPES.find((t) => t.id === type)?.short ?? "Map"} · ${layer?.label ?? ""} – swipe up for controls`}
+            {sheetOpen ? "Hide" : "Options, summary and downloads"}
           </button>
 
           {error && <p className="error" role="alert">{error}</p>}
@@ -344,7 +331,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
 
           <fieldset className="group" data-tour="maptype">
             <legend>Map type</legend>
-            <div className="seg" role="radiogroup">
+            <div className="types" role="radiogroup" aria-label="Map type">
               {typeButtons}
             </div>
           </fieldset>
@@ -366,7 +353,6 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
                   </option>
                 ))}
               </select>
-              {issues.length > 1 && <p className="hint">Older issues are in the archive above.</p>}
             </div>
           )}
 
@@ -383,7 +369,7 @@ export default function Dashboard({ geo }: { geo: Gazetteer }) {
               {monthLayers.length > 1 && (
                 <div className="player">
                   <button onClick={() => setPlaying((p) => !p)} aria-pressed={playing} aria-label={playing ? "Pause" : "Play through the maps"}>
-                    {playing ? "❚❚" : "▶"}
+                    {playing ? "Pause" : "Play"}
                   </button>
                   <input
                     type="range"

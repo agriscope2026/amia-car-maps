@@ -13,7 +13,7 @@ administrator to send a reset link.
 
 ## Making a map: the six steps
 
-On the **Products** page, choose the map you want to make: ENVI, 10-day rainfall, Seasonal rainfall or Drought
+On the **Maps** page, choose the map you want to make: ENVI, 10-day rainfall, Seasonal rainfall or Drought
 forecast.
 
 1. **Period and source.** Enter the issue date (the "as of" date) and the period the map covers:
@@ -63,7 +63,7 @@ forecast.
      page confirms that all 77 municipality names and 6 province names are visible with no overlapping labels.
      Download and check the files.
    - **Publish** (administrators only): the map appears on the public dashboard straight away. If an earlier
-     version of the same map was published, it is archived.
+     version of the same map was published, the new one replaces it and the old version and its files are deleted.
 
 If you change the text after generating exports, generate them again before publishing.
 
@@ -212,7 +212,7 @@ The dashboard map also zooms out to show northern Luzon around CAR.
 ## Seasonal rainfall forecast from PAGASA
 
 For the seasonal rainfall forecast you can either **upload** the seasonal template, or **fetch it from PAGASA**:
-- *Products → Fetch latest seasonal forecast from PAGASA*, or
+- *Maps → Seasonal rainfall → Fetch from PAGASA*, or
 - *Fetch from PAGASA (CAR only)* in the seasonal upload page.
 
 The portal reads PAGASA's seasonal forecast page
@@ -227,7 +227,7 @@ Things to know:
   normal), with links to PAGASA's images. Values the reader is unsure about are listed in yellow. Compare them,
   then save the draft.
 - **Automatic check:** the portal also checks PAGASA every morning. When a new outlook is out, a draft appears on
-  the Products page (author "cron"). Nothing is published until an administrator publishes it.
+  the Maps page (author "cron"). Nothing is published until an administrator publishes it.
 - **If PAGASA changes its page,** the fetch reports that it could not find the table. Upload the template instead.
 
 ## Special Farm Weather Outlook and Advisory (tropical cyclone)
@@ -276,7 +276,7 @@ Under **Automatic updating** (admin home, below the fetch button) an admin can c
 - **Off** – an admin fetches, checks and publishes each bulletin (the default);
 - **Automatic** – 3 minutes after each PAGASA bulletin (5 AM, 11 AM, 5 PM and 11 PM, Philippine time) the app
   fetches the new bulletin, makes the A4 and Facebook exports, **publishes it without review** and deletes the older
-  advisories (published and archived ones, and drafts it made itself; drafts made by hand are kept). If PAGASA is
+  advisories (published and unpublished ones, and drafts it made itself; drafts made by hand are kept). If PAGASA is
   late, it tries again at :15 and :30. If a run is cut short (e.g. the exports take long), the next run continues
   with the same bulletin. When PAGASA has no active tropical cyclone, nothing changes.
 
@@ -291,16 +291,16 @@ Without it, the switch has no effect – only **Run now** works.
 
 The 10-day rainfall forecast is fetched automatically every morning from the Cordillera weather service. It gives
 daily rainfall, so you get one map per day. When a
-new forecast is available, a draft appears on the **Products** page (author "cron") with its exports already made.
+new forecast is available, a draft appears on the **Maps** page (author "cron") with its exports already made.
 An administrator only needs to open it, check it, adjust the recommendations if needed, and publish.
 
-You can also fetch it yourself: **Products → Fetch latest 10-day rainfall forecast**. The service can take up to a
+You can also fetch it yourself: **Maps → 10-day rainfall → Fetch latest forecast**. The service can take up to a
 minute to respond.
 
 ## Editing a published product
 
 Administrators can still change the text of a published version, especially the recommendations:
-1. Open the version from **Products**.
+1. Open the version from **Maps**.
 2. Edit the text (recommendations, farm recommendations for rice, corn and HVC, notes…) and click
    **Save – update the dashboard**. The new text appears on the dashboard and in photo mode
    straight away.
@@ -311,7 +311,7 @@ Every change is recorded in the audit log. Editors can only change drafts.
 
 ## Deleting old versions
 
-Administrators can permanently delete an **archived** version (or a draft):
+Administrators can permanently delete an **unpublished** version (or a draft):
 - from the **Delete** button in the Versions list, or
 - from the version page (*Delete this version*).
 
@@ -327,8 +327,8 @@ removes the previous export's leftover files automatically.
 
 ## Unpublishing
 
-Open the version and click **Unpublish**. It disappears from the dashboard but stays in the archive. Every version
-is kept, with who made it and when.
+Open the version and click **Unpublish**. It disappears from the dashboard but stays in the Versions list, where an
+administrator can delete it. The audit log keeps who published, unpublished and deleted what, and when.
 
 ## Reference data (administrators)
 
@@ -344,14 +344,14 @@ On **Reference data** you can update:
 
 Always click **Validate** first, then **Save**.
 
-## El Niño Action Plan (activities)
+## El Niño Action Plan (interventions)
 
-**El Niño action plan** (editors and administrators) is where the El Niño activities in the municipalities are recorded – for example
-seed distribution, trainings, water-system repairs or insurance enrolment. Each activity has:
+**Action plan** (editors and administrators) is where the El Niño interventions in the municipalities are recorded – for example
+seed distribution, trainings, water-system repairs or insurance enrolment. Each intervention has:
 
 - **where it takes place**: one or more municipalities, in one or more provinces (a training in three towns, a
-  province-wide forum or a region-wide campaign is still *one* activity, so its farmers and budget are counted once);
-- the **activity** itself and an optional **category** (Training, Distribution of inputs, Infrastructure …);
+  province-wide forum or a region-wide campaign is still *one* intervention, so its farmers and budget are counted once);
+- the **intervention** itself and an optional **category** (Training, Distribution of inputs, Infrastructure …);
 - the **status**: *To conduct*, *Ongoing*, *Completed* or *Postponed*;
 - optional start and end dates, number of units (e.g. 3 PISOS), the beneficiaries – individual farmers or farmer
   groups (FCA, farmer cooperatives and associations) and how many – budget (PHP, in full), implementing office and
@@ -362,32 +362,42 @@ Two ways to enter them:
 1. **By hand:** under *Where does it take place?* tick a **province** for all of its municipalities, or click
    *Choose municipalities* to tick some of them (search finds a town quickly; **Whole CAR** and **Clear** are there
    too). The line below the list says what is chosen, e.g. "Abra (all 27) · Benguet: La Trinidad, Tublay". Fill in
-   the rest and click **Add activity**. The places, status and map stay filled in for the next entry. In the list below, change a status straight from its drop-down (e.g. *To conduct*
+   the rest and click **Add intervention**. The places, status and map stay filled in for the next entry. In the list below, change a status straight from its drop-down (e.g. *To conduct*
    → *Ongoing*), or use **Edit** / **Delete**.
-2. **From Excel:** click **Download template**, fill in one row per activity in sheet **DATA** (delete the example
+2. **From Excel:** click **Download template**, fill in one row per intervention in sheet **DATA** (delete the example
    rows), then **Validate** and **Save**. Names are matched like the map inputs.
    - **Dropdowns:** PROVINCE, MUNICIPALITY (the towns of the province chosen in the same row), ACTIVITY, CATEGORY,
      STATUS, MAP, UNIT_OF_MEASURE, BENEFICIARY_TYPE (*Individual farmers* or *Farmer group (FCA)*), FUND_SOURCE and
-     OFFICE. Their values are in sheet **LISTS** – type a new office, activity or category at the bottom of its list
+     OFFICE. Their values are in sheet **LISTS** – type a new office, intervention or category at the bottom of its list
      and it appears in the dropdown. STATUS, MAP and BENEFICIARY_TYPE only take listed values; the others warn and
      then accept a new value (e.g. `Bangued; Tayum`). Numbers and dates are checked as you type, and a red cell marks
-     a missing STATUS or place in a row that has an activity.
+     a missing STATUS or place in a row that has an intervention.
    - **Optional columns:** BARANGAY, UNIT_OF_MEASURE (what one unit is: unit, bag, kg …) and FUND_SOURCE are kept
-     with the activity's remarks (e.g. "Unit: bag · Fund source: QRF").
+     with the intervention's remarks (e.g. "Unit: bag · Fund source: QRF").
    - **Status words** such as *for construction*, *for distribution* or *for release* are read as *To conduct*. For several places, separate them with `;` in one
    cell (`Bangued; Tayum`); for whole provinces write `All` in MUNICIPALITY and the province(s) in PROVINCE
-   (`Abra; Benguet`); `All` in both means the whole CAR. Each row stays one activity. The import is not strict: a missing or unreadable detail – no status
+   (`Abra; Benguet`); `All` in both means the whole CAR. Each row stays one intervention. The import is not strict: a missing or unreadable detail – no status
    (saved as *To conduct*), no or a wrong date, a number that is not a number, an unknown map or beneficiary type, an
    unknown town in a list (left out), no municipality (the whole province is used) – is a **yellow warning** naming the
-   spreadsheet row, and the row is still imported with that detail left empty. Only a row with no activity, or with no
+   spreadsheet row, and the row is still imported with that detail left empty. Only a row with no intervention, or with no
    place that can be shown on the map, is skipped (also listed). Fix the warnings in the file when you can and import
-   again with *Replace all current activities*. Tick *Replace all current activities* to upload a complete master list instead of adding to the current one.
+   again with *Replace all current interventions*. Tick *Replace all current interventions* to upload a complete master list instead of adding to the current one.
 
-Saved activities appear at once on the public **El Niño Action Plan Dashboard** (the *Action Plan* button). It takes
-the latest published El Niño Vulnerability Index (ENVI) map and shows how many municipalities are at risk, how many of them have an activity and
+**The consolidated Plan of Action workbook** (e.g. `El_Nino_Action_Plan_Summary_by_Province.xlsx`) can be imported as
+it is: when the file has a sheet named **Summary by Province** (Province → Component → Office/LGU → PPA), that sheet is
+read instead of the template layout. Every PPA line becomes one intervention, with its province, component (I–IV), office
+or LGU, quantity and unit, location, fund source, timeline, cost and source reference. A municipal LGU is placed on its
+municipality; a provincial office (OPAg, PVO, PGO …) on the municipalities its *Location* names, or on the whole province
+when it says "provincewide". Baguio City is its own province in the plan. Lines without a cost are imported with an
+empty budget. The months or years in *Timeline* become the start and end dates ("Immediate" or "Medium" stay text).
+Tick *Replace all current interventions* so the plan replaces the previous list. (Needs the database migration
+`0010_intervention_plan_fields.sql`.)
+
+Saved interventions appear at once on the public **El Niño Action Plan** (the *Action Plan* button). It takes
+the latest published El Niño Vulnerability Index (ENVI) map and shows how many municipalities are at risk, how many of them have an intervention and
 which have none yet, with charts by status, province, category and month. Visitors can choose which ENVI classes
-count as "at risk" (by default High and Very High). An activity counts as covering each of its municipalities unless it is *Postponed*; the figures for
-farmers and budget count each activity once, in full. The activities, including
+count as "at risk" (by default High and Very High). An intervention counts as covering each of its municipalities unless it is *Postponed*; the figures for
+farmers and budget count each intervention once, in full. The interventions, including
 beneficiaries and budget, are public.
 
 ### Self-sufficiency (SSL) map
@@ -403,7 +413,7 @@ projected loss (standing crop at the reproductive stage, potential yield loss, f
 - **Validate** shows the SSL part on its own: a table of the six provinces (SSL, and the SSL after the projected loss)
   for rice and corn, with warnings, e.g. *Corn: the projected loss … could not be read (the file shows #DIV/0!)* when
   the harvested, annual target or total production utilization of corn are still blank – the map still shows the SSL.
-- **Save** stores whichever part is valid: a readable SSL sheet updates the SSL map even while some activity rows
+- **Save** stores whichever part is valid: a readable SSL sheet updates the SSL map even while some intervention rows
   still need fixing (they are then not saved – fix them and import again), and the other way round. A file without the
   SSL sheet leaves the SSL map as it is.
 - **Edit in place:** the section **Self-sufficiency (SSL) figures** below the import shows the stored figures per

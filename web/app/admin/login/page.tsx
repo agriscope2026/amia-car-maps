@@ -25,8 +25,9 @@ export default function Login() {
 
   return (
     <main className="page" style={{ maxWidth: 420 }}>
+      <img src="/logos/da-car.webp" alt="Department of Agriculture – Cordillera Administrative Region" width={64} height={64} />
       <h1>Staff sign in</h1>
-      <p className="muted">DA-RFO-CAR editors and administrators.</p>
+      <p className="muted">AMIA CAR Maps, for DA-RFO-CAR editors and administrators.</p>
       <section>
         <form onSubmit={submit} className="form-grid" style={{ gridTemplateColumns: "1fr" }}>
           <div className="field">
@@ -41,7 +42,7 @@ export default function Login() {
           <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
       </section>
-      <p><a href="/">← Public dashboard</a></p>
+      <p><a href="/">Back to the maps</a></p>
     </main>
   );
 }

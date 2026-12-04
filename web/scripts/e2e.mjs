@@ -142,7 +142,7 @@ async function publishFlow(name, preview, settings, check) {
     const v2 = await call(`/api/admin/versions/${draft.id}`);
     assert(v2.status === "published" && !v2.exports.stale && v2.exports.job_id === job2, "new files attached, no longer stale");
     console.log(`  ✓ edited the published version and regenerated its exports`);
-    // archived versions can be deleted by admins; published ones cannot
+    // unpublished versions can be deleted by admins; published ones cannot
     let refusedPub = false;
     try {
       await call(`/api/admin/versions/${draft.id}`, { method: "DELETE" });
@@ -158,7 +158,7 @@ async function publishFlow(name, preview, settings, check) {
     } catch {
       gone = true;
     }
-    assert(gone, "archived version deleted");
+    assert(gone, "unpublished version deleted");
     console.log(`  ✓ unpublished and deleted the version`);
   }
   console.log(`✓ ${name}: ${pub.period.label} published as ${draft.id} (${pub.downloads.length} downloads)`);
