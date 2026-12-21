@@ -71,10 +71,10 @@ function Tooltip({ tip }: { tip: TipData | null }) {
   if (!tip) return null;
   const left = Math.min(tip.x + 16, (typeof window !== "undefined" ? window.innerWidth : 1200) - 280);
   return (
-    <div className="ad-tip" style={{ left, top: tip.y + 16 }} role="status">
+    <div className="eap-tip" style={{ left, top: tip.y + 16 }} role="status">
       <strong>{tip.title}</strong>
       {tip.rows.map((r) => (
-        <span key={r.label} className="ad-tip-row">
+        <span key={r.label} className="eap-tip-row">
           {r.color && <i style={{ background: r.color }} aria-hidden />}
           <span>{r.label}</span>
           <b>{r.value}</b>
@@ -87,7 +87,7 @@ function Tooltip({ tip }: { tip: TipData | null }) {
 
 function ComponentKey({ ids }: { ids?: string[] }) {
   return (
-    <ul className="ad-key ad-comp-key">
+    <ul className="eap-key eap-comp-key">
       {COMPONENTS.filter((c) => (ids ? ids.includes(c.id) : c.id !== "other")).map((c) => (
         <li key={c.id}><i style={{ background: c.color }} /> {c.label}</li>
       ))}
@@ -105,12 +105,12 @@ function BarList({ items, active, onPick }: {
 }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
-    <ul className="ad-bars">
+    <ul className="eap-bars">
       {items.map((i) => (
         <li key={i.id} className={active.length && !active.includes(i.id) ? "dim" : ""}>
           <button onClick={() => onPick(i.id)} aria-pressed={active.includes(i.id)}>
             <span>{i.label}</span>
-            <span className="ad-bar"><i style={{ width: `${(i.value / max) * 100}%`, background: i.color }} /></span>
+            <span className="eap-bar"><i style={{ width: `${(i.value / max) * 100}%`, background: i.color }} /></span>
             <b>{fmtNumber(i.value, 0)}</b>
           </button>
         </li>
@@ -128,7 +128,7 @@ function RiskTable({ rows, names, onPick, onProvince, picked }: {
   picked: string;
 }) {
   return (
-    <table className="ad-risk">
+    <table className="eap-risk">
       <thead>
         <tr><th>Province</th><th>At risk</th><th className="num">With an intervention</th></tr>
       </thead>
@@ -136,12 +136,12 @@ function RiskTable({ rows, names, onPick, onProvince, picked }: {
         {rows.map((r) => (
           <tr key={r.province} className={picked && picked !== r.province ? "dim" : ""}>
             <th scope="row">
-              <button className="ad-text" onClick={() => onProvince(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
+              <button className="eap-text" onClick={() => onProvince(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
             </th>
             <td>
-              {r.keys.length === 0 ? <span className="ad-muted">None</span> : r.keys.map((k, i) => (
+              {r.keys.length === 0 ? <span className="eap-muted">None</span> : r.keys.map((k, i) => (
                 <span key={k}>
-                  <button className={`ad-text${r.gaps.has(k) ? " gap" : ""}`} onClick={() => onPick(k)}>{names.get(k)?.name}</button>
+                  <button className={`eap-text${r.gaps.has(k) ? " gap" : ""}`} onClick={() => onPick(k)}>{names.get(k)?.name}</button>
                   {i < r.keys.length - 1 ? ", " : ""}
                 </span>
               ))}
@@ -185,16 +185,16 @@ function BudgetTable({ rows, picked, onPick, comp, onComp }: {
   const total = rows.reduce((s, r) => s + r.total, 0);
   const exact = (n: number) => `₱${fmtNumber(n, 0)}`;
   return (
-    <div className="ad-scroll">
-      <table className="ad-budget">
+    <div className="eap-scroll">
+      <table className="eap-budget">
         <thead>
           <tr>
             <th>Province</th>
             <th className="num">Total, ₱ million</th>
-            <th className="ad-budget-bar"><span className="sr-only">Split by component</span></th>
+            <th className="eap-budget-bar"><span className="sr-only">Split by component</span></th>
             {comps.map((c) => (
               <th key={c.id} className={`num${comp && comp !== c.id ? " dim" : ""}`}>
-                <button className="ad-text" onClick={() => onComp(c.id)} aria-pressed={comp === c.id} title={c.full}>
+                <button className="eap-text" onClick={() => onComp(c.id)} aria-pressed={comp === c.id} title={c.full}>
                   <i style={{ background: c.color }} aria-hidden />{c.label}
                 </button>
               </th>
@@ -207,11 +207,11 @@ function BudgetTable({ rows, picked, onPick, comp, onComp }: {
           {sorted.map((r) => (
             <tr key={r.province} className={picked && picked !== r.province ? "dim" : ""}>
               <th scope="row">
-                <button className="ad-text" onClick={() => onPick(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
+                <button className="eap-text" onClick={() => onPick(r.province)} aria-pressed={picked === r.province}>{r.province}</button>
               </th>
               <td className="num total" title={exact(r.total)}>{r.total ? millions(r.total) : "–"}</td>
-              <td className="ad-budget-bar">
-                <span className="ad-split">
+              <td className="eap-budget-bar">
+                <span className="eap-split">
                   {comps.map((c) => {
                     const v = r.byComp[c.id] ?? 0;
                     return v ? (
@@ -239,7 +239,7 @@ function BudgetTable({ rows, picked, onPick, comp, onComp }: {
           <tr>
             <th scope="row">Cordillera</th>
             <td className="num total" title={exact(total)}>{millions(total)}</td>
-            <td className="ad-budget-bar" />
+            <td className="eap-budget-bar" />
             {comps.map((c) => (
               <td key={c.id} className="num" title={exact(colTotal(c.id))}>
                 {millions(colTotal(c.id))}<small>{pctOf(colTotal(c.id), total)}</small>
@@ -261,22 +261,22 @@ function TopOffices({ rows, active, onPick }: {
   onPick: (key: string) => void;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.budget));
-  if (!rows.length) return <p className="ad-empty">No budget recorded yet.</p>;
+  if (!rows.length) return <p className="eap-empty">No budget recorded yet.</p>;
   return (
-    <table className="ad-offices">
+    <table className="eap-offices">
       <thead>
-        <tr><th>Office or LGU</th><th className="num">Interventions</th><th className="num">₱ million</th><th className="ad-offices-bar" /></tr>
+        <tr><th>Office or LGU</th><th className="num">Interventions</th><th className="num">₱ million</th><th className="eap-offices-bar" /></tr>
       </thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.key} className={active && active !== r.key ? "dim" : ""}>
             <th scope="row">
-              <button className="ad-text" onClick={() => onPick(active === r.key ? "" : r.key)} aria-pressed={active === r.key}>{r.office}</button>
+              <button className="eap-text" onClick={() => onPick(active === r.key ? "" : r.key)} aria-pressed={active === r.key}>{r.office}</button>
               {r.office !== r.province && <small>{r.province}</small>}
             </th>
             <td className="num">{fmtNumber(r.count, 0)}</td>
             <td className="num total" title={`₱${fmtNumber(r.budget, 0)}`}>{millions(r.budget)}</td>
-            <td className="ad-offices-bar"><span className="ad-bar"><i style={{ width: `${(r.budget / max) * 100}%` }} /></span></td>
+            <td className="eap-offices-bar"><span className="eap-bar"><i style={{ width: `${(r.budget / max) * 100}%` }} /></span></td>
           </tr>
         ))}
       </tbody>
@@ -288,7 +288,7 @@ function TopOffices({ rows, active, onPick }: {
 function MonthChart({ acts }: { acts: Activity[] }) {
   const tip = useTip();
   const dated = acts.filter((a) => a.start_date);
-  if (!dated.length) return <p className="ad-empty">No readable timeline.</p>;
+  if (!dated.length) return <p className="eap-empty">No readable timeline.</p>;
   const keys = [...new Set(dated.map((a) => a.start_date!.slice(0, 7)))].sort();
   const months: string[] = [];
   let [y, m] = keys[0].split("-").map(Number);
@@ -309,25 +309,25 @@ function MonthChart({ acts }: { acts: Activity[] }) {
   const used = COMPONENTS.filter((c) => [...by.values()].some((x) => x[c.id]));
   return (
     <>
-      <div className="ad-cols" role="img" aria-label="Interventions by the month they start">
+      <div className="eap-cols" role="img" aria-label="Interventions by the month they start">
         {months.map((k) => {
           const c = by.get(k)!;
           const [yy, mm] = k.split("-").map(Number);
           return (
-            <div key={k} className={`ad-col${k === now ? " now" : ""}`}
+            <div key={k} className={`eap-col${k === now ? " now" : ""}`}
               onMouseMove={(e) => tot(c) && tip.show(e, {
                 title: `${calendarMonth(mm)} ${yy}`,
                 rows: [...used.filter((x) => c[x.id]).map((x) => ({ label: x.label, value: fmtNumber(c[x.id], 0), color: x.color })),
                   { label: "Total", value: fmtNumber(tot(c), 0) }],
               })}
               onMouseLeave={tip.hide}>
-              <span className="ad-col-n">{tot(c) || ""}</span>
-              <span className="ad-col-area">
-                <span className="ad-col-bar" style={{ height: `${(tot(c) / max) * 100}%` }}>
+              <span className="eap-col-n">{tot(c) || ""}</span>
+              <span className="eap-col-area">
+                <span className="eap-col-bar" style={{ height: `${(tot(c) / max) * 100}%` }}>
                   {used.map((s) => (c[s.id] ? <span key={s.id} style={{ flexGrow: c[s.id], background: s.color }} /> : null))}
                 </span>
               </span>
-              <span className={`ad-col-lab${mm % 4 === 1 ? " keep" : ""}`}>
+              <span className={`eap-col-lab${mm % 4 === 1 ? " keep" : ""}`}>
                 {MONTHS[mm - 1]}
                 {(mm === 1 || k === months[0]) && <small>{yy}</small>}
               </span>
@@ -344,7 +344,7 @@ const calendarMonth = (m: number) =>
 
 function ClassDot({ label, color }: { label: string; color: string }) {
   return (
-    <span className="ad-class">
+    <span className="eap-class">
       <i style={{ background: color }} aria-hidden />
       {label}
     </span>
@@ -359,7 +359,7 @@ const qtyText = (a: Activity) =>
 function CompTag({ category }: { category: string | null }) {
   const c = compOf(category);
   return (
-    <span className="ad-comp" title={c.id === "other" ? category ?? "" : c.full}>
+    <span className="eap-comp" title={c.id === "other" ? category ?? "" : c.full}>
       <i style={{ background: c.color }} aria-hidden />{c.id === "other" ? category || "Other" : c.label}
     </span>
   );
@@ -370,22 +370,22 @@ function ActivityItem({ a, here, geo, showStatus }: { a: Activity; here?: string
     <li className={showStatus ? "" : "no-status"}>
       {showStatus && <StatusChip status={a.status} />}
       <div>
-        <div className="ad-item-head">
+        <div className="eap-item-head">
           <strong>{a.title}</strong>
           <b className={a.budget != null ? "" : "none"}>{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : "No cost given"}</b>
         </div>
-        <div className="ad-meta">
+        <div className="eap-meta">
           <CompTag category={a.category} />
           {[a.office, qtyText(a), a.timeline || dateRange(a), a.fund_source && `Fund: ${a.fund_source}`,
             a.beneficiary_type ? null : beneficiariesText(a.beneficiaries, a.beneficiary_type)]
             .filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}
         </div>
         {a.area_keys.length > 1 && (
-          <div className="ad-also">
+          <div className="eap-also">
             {here ? "Also in " : "In "}{placesSummary(a.area_keys.filter((x) => x !== here), geo.gazetteer, 4)}
           </div>
         )}
-        {a.remarks && <div className="ad-remarks">{a.remarks}</div>}
+        {a.remarks && <div className="eap-remarks">{a.remarks}</div>}
       </div>
     </li>
   );
@@ -509,7 +509,7 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
       prov: geo.prov.features.map((f, i) => ({ key: String(i), d: path(f.geometry, 25) })),
     };
   }, [geo]);
-  if (!view) return <div className="ad-map-loading">Loading map…</div>;
+  if (!view) return <div className="eap-map-loading">Loading map…</div>;
   // zoom to the province (with a margin), else the whole region
   let vb = `-6 -6 ${view.W + 12} ${view.H + 12}`;
   if (province) {
@@ -526,13 +526,13 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
     shade ? shadeOf(shade, shade.values.get(k)) : state[k] === "ok" ? GOOD : state[k] === "bad" ? BAD : CALM;
   const order = [...view.muni].sort((a, b) => Number(a.key === selected) - Number(b.key === selected));
   return (
-    <div className="ad-map" ref={box} onMouseLeave={() => setHover(null)}>
+    <div className="eap-map" ref={box} onMouseLeave={() => setHover(null)}>
       <svg viewBox={vb} role="img" aria-label="Map of the municipalities: green with an intervention, red needs attention">
         {order.map((m) => {
           const other = province && names.get(m.key)?.province !== province;
           return (
             <path key={m.key} d={m.d} fill={fill(m.key)}
-              className={`ad-map-area${hover?.key === m.key ? " hover" : ""}${selected === m.key ? " sel" : ""}${other ? " other" : ""}${shade && !shade.noGaps && state[m.key] === "bad" ? " gap" : ""}`}
+              className={`eap-map-area${hover?.key === m.key ? " hover" : ""}${selected === m.key ? " sel" : ""}${other ? " other" : ""}${shade && !shade.noGaps && state[m.key] === "bad" ? " gap" : ""}`}
               onMouseMove={(e) => {
                 const r = box.current?.getBoundingClientRect();
                 if (r) setHover({ key: m.key, x: e.clientX - r.left, y: e.clientY - r.top });
@@ -541,16 +541,16 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
               onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(m.key))} />
           );
         })}
-        {view.prov.map((p) => <path key={p.key} d={p.d} className="ad-map-prov" />)}
+        {view.prov.map((p) => <path key={p.key} d={p.d} className="eap-map-prov" />)}
       </svg>
       {h && hover && (
-        <div className="ad-map-tip on" style={{ left: Math.min(hover.x + 14, (box.current?.clientWidth ?? 400) - 210), top: hover.y + 14 }} aria-hidden>
+        <div className="eap-map-tip on" style={{ left: Math.min(hover.x + 14, (box.current?.clientWidth ?? 400) - 210), top: hover.y + 14 }} aria-hidden>
           <strong>{h.name}</strong> <span>{h.province}</span>
           <em className={state[hover.key] ?? "calm"}>
             {state[hover.key] === "ok" ? "At risk, has an intervention" : state[hover.key] === "bad" ? "At risk, no intervention yet" : "Not at risk"}
           </em>
           {shade && (
-            <b className="ad-map-tip-v">
+            <b className="eap-map-tip-v">
               {shade.tip ? shade.tip(hover.key) ?? "No data" : `${shade.label}: ${shade.fmt(shade.values.get(hover.key) ?? 0)}`}
             </b>
           )}
@@ -558,16 +558,16 @@ function CoverageMap({ state, names, onPick, selected, province, counts, shade }
         </div>
       )}
       {shade ? (
-        <ul className="ad-key">
-          <li className="ad-key-title">{shade.label}:</li>
+        <ul className="eap-key">
+          <li className="eap-key-title">{shade.label}:</li>
           <li><i style={{ background: NONE, border: "1px solid #d5dbd7" }} /> {shade.noneLabel ?? "None"}</li>
           {(shade.classNames ?? classLabels(shade)).map((l, i) => (
             <li key={l}><i style={{ background: shade.colors?.[i] ?? shadeOf(shade, shade.breaks[i]) }} /> {l}</li>
           ))}
-          {!shade.noGaps && <li><i className="ad-key-gap" /> At risk, no intervention yet</li>}
+          {!shade.noGaps && <li><i className="eap-key-gap" /> At risk, no intervention yet</li>}
         </ul>
       ) : (
-        <ul className="ad-key">
+        <ul className="eap-key">
           <li><i style={{ background: GOOD }} /> At risk, has an intervention</li>
           <li><i style={{ background: BAD }} /> At risk, no intervention yet</li>
           <li><i style={{ background: CALM }} /> Not at risk</li>
@@ -592,20 +592,20 @@ function SslPanel({ crop, data, picked, onPick }: {
   return (
     <>
       <h3>{crop} self-sufficiency</h3>
-      <p className="ad-sub">
+      <p className="eap-sub">
         {short ? `${short} of ${rows.length} provinces produce less ${crop.toLowerCase()} than they consume.` : "Every province produces what it consumes."}
       </p>
-      <ul className="ad-ssl">
+      <ul className="eap-ssl">
         {rows.map((r) => (
           <li key={r.label} className={picked && picked !== r.label ? "dim" : ""}>
             <button onClick={() => onPick(r.label)} aria-pressed={picked === r.label}>
-              <span className="ad-ssl-name">{r.label}</span>
-              <b className="ad-ssl-v">{r.ssl == null ? "no data" : pctText(r.ssl)}</b>
-              <span className="ad-ssl-track" title="The line marks 100%">
+              <span className="eap-ssl-name">{r.label}</span>
+              <b className="eap-ssl-v">{r.ssl == null ? "no data" : pctText(r.ssl)}</b>
+              <span className="eap-ssl-track" title="The line marks 100%">
                 {r.ssl != null && <span style={{ width: `${(Math.max(0, r.ssl) / max) * 100}%`, background: color(r.ssl) }} />}
                 <i style={{ left: `${(100 / max) * 100}%` }} aria-hidden />
               </span>
-              <small className="ad-ssl-sub">
+              <small className="eap-ssl-sub">
                 {r.ssl == null ? "" : r.ssl >= 100 ? <em className="ok">self-sufficient</em> : <em>deficit</em>}
                 {r.final_ssl != null && r.ssl != null && (
                   <> · after the projected loss {pctText(r.final_ssl)}{r.ssl >= 100 && r.final_ssl < 100 ? " (falls below 100%)" : ""}</>
@@ -616,7 +616,7 @@ function SslPanel({ crop, data, picked, onPick }: {
           </li>
         ))}
       </ul>
-      <p className="ad-note">SSL {data.ssl_year || ""} from the action-plan workbook
+      <p className="eap-note">SSL {data.ssl_year || ""} from the action-plan workbook
         {data.standing_as_of ? `; standing crop as of ${data.standing_as_of}` : ""}. The line in each bar marks 100%.</p>
     </>
   );
@@ -676,15 +676,15 @@ function ActivitiesTable({ rows, geo, planProv, showStatus }: {
   const th = (key: SortKey, label: string, num = false) => (
     <th className={num ? "num" : ""} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
       <button onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : num ? -1 : 1 }))}>
-        {label}<span className="ad-sort" aria-hidden>{sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : ""}</span>
+        {label}<span className="eap-sort" aria-hidden>{sort.key === key ? (sort.dir === 1 ? "↑" : "↓") : ""}</span>
       </button>
     </th>
   );
-  if (!rows.length) return <p className="ad-empty">No intervention matches the filters.</p>;
+  if (!rows.length) return <p className="eap-empty">No intervention matches the filters.</p>;
   return (
     <>
-      <div className="ad-table-wrap">
-        <table className="ad-table">
+      <div className="eap-table-wrap">
+        <table className="eap-table">
           <thead>
             <tr>
               {th("title", "Intervention")}
@@ -700,14 +700,14 @@ function ActivitiesTable({ rows, geo, planProv, showStatus }: {
           <tbody>
             {shown.map((a) => (
               <tr key={a.id}>
-                <td className="ad-td-title">
+                <td className="eap-td-title">
                   <strong>{a.title}</strong>
                   <small>{[a.office, a.fund_source && `Fund: ${a.fund_source}`].filter(Boolean).join(" · ")}</small>
                 </td>
                 <td className="nowrap">{planProv(a)}</td>
                 <td><CompTag category={a.category} /></td>
                 <td className="num">{qtyText(a) || "–"}</td>
-                <td className="num">{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : <span className="ad-muted">no cost</span>}</td>
+                <td className="num">{a.budget != null ? `₱${fmtNumber(a.budget, 0)}` : <span className="eap-muted">no cost</span>}</td>
                 <td>{placesSummary(a.area_keys, geo.gazetteer, 2)}{a.area_keys.length > 1 && <small>{a.area_keys.length} municipalities</small>}</td>
                 <td>{a.timeline || dateRange(a) || "–"}</td>
                 {showStatus && <td><StatusChip status={a.status} /></td>}
@@ -716,10 +716,10 @@ function ActivitiesTable({ rows, geo, planProv, showStatus }: {
           </tbody>
         </table>
       </div>
-      <div className="ad-pager">
+      <div className="eap-pager">
         <span>{sorted.length > PAGE_SIZE ? `${page * PAGE_SIZE + 1}–${Math.min(sorted.length, (page + 1) * PAGE_SIZE)} of ` : ""}{nInt(sorted.length)}</span>
         {pages > 1 && (
-          <span className="ad-pager-btns">
+          <span className="eap-pager-btns">
             <button disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Previous page">‹</button>
             <span>Page {page + 1} of {pages}</span>
             <button disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label="Next page">›</button>
@@ -737,7 +737,7 @@ type Tab = "places" | "activities";
 
 function SectionHead({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <header className="ad-section-head">
+    <header className="eap-section-head">
       <h2>{title}</h2>
       {children && <p>{children}</p>}
     </header>
@@ -1037,7 +1037,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
 
   return (
     <TipContext.Provider value={setTip}>
-    <div className="ad">
+    <div className="eap">
       <header className="topbar">
         <div className="logos">
           <img src="/logos/da-car.webp" alt="Department of Agriculture – Cordillera Administrative Region" width={44} height={44} />
@@ -1054,9 +1054,9 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
         </button>
       </header>
 
-      <main className="ad-main">
+      <main className="eap-main">
         {help && (
-          <section className="ad-help">
+          <section className="eap-help">
             <h2>How to read this page</h2>
             <p>
               <strong>Budget</strong> comes from the El Niño Plan of Action of the Cordillera, put together from what the provinces and
@@ -1075,7 +1075,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
         {error && <p className="error" role="alert">{error}</p>}
 
         {/* ---------------------------------------------------- the plan in short --- */}
-        <section className="ad-lead">
+        <section className="eap-lead">
           <div>
             {!acts ? (
               <h2>{loading ? "Loading the action plan…" : "The action plan could not be loaded."}</h2>
@@ -1093,7 +1093,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
             )}
           </div>
           {acts && payload && (
-            <dl className="ad-facts">
+            <dl className="eap-facts">
               <div><dt>Municipalities at high El Niño risk</dt><dd>{cov.vulnerable} <small>of {towns}</small></dd></div>
               <div><dt>With an intervention</dt><dd>{cov.covered}</dd></div>
               {wideOnly > 0 && <div className="sub"><dt>only through province-wide ones</dt><dd>{wideOnly}</dd></div>}
@@ -1104,7 +1104,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
 
         {acts && (
           <>
-            <div className="ad-filters" role="search">
+            <div className="eap-filters" role="search">
               <select value={prov} onChange={(e) => pickProv(e.target.value)} aria-label="Province" className={prov ? "on" : ""}>
                 <option value="">All provinces</option>
                 {provinces.map((p) => <option key={p}>{p}</option>)}
@@ -1121,19 +1121,19 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                   </optgroup>
                 ))}
               </select>
-              {filtered && <button className="ad-text" onClick={reset}>Clear filters</button>}
+              {filtered && <button className="eap-text" onClick={reset}>Clear filters</button>}
             </div>
 
             {/* ------------------------------------------------------ budget --- */}
-            <section className="ad-section">
+            <section className="eap-section">
               <SectionHead title="Budget by province" />
               {perProvinceMoney.some((r) => r.total > 0) ? (
                 <BudgetTable rows={perProvinceMoney} picked={prov} onPick={(p) => pickProv(prov === p ? "" : p)}
                   comp={category} onComp={(id) => setCategory(category === id ? "" : id)} />
               ) : (
-                <p className="ad-empty">No budget recorded for the interventions{where} yet.</p>
+                <p className="eap-empty">No budget recorded for the interventions{where} yet.</p>
               )}
-              <div className="ad-two">
+              <div className="eap-two">
                 <div>
                   <h3>Largest budgets{where}</h3>
                   <TopOffices rows={topOffices} active={office} onPick={setOffice} />
@@ -1142,7 +1142,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                   <h3>When interventions start{where}</h3>
                   <MonthChart acts={scoped} />
                   {dated < scoped.length && (
-                    <p className="ad-note">
+                    <p className="eap-note">
                       {fmtNumber(dated, 0)} of {fmtNumber(scoped.length, 0)} give a month or year. The others say “Immediate”, “Medium
                       term” or nothing.
                     </p>
@@ -1153,14 +1153,14 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
 
             {/* ---------------------------------------------------- coverage --- */}
             {payload && (
-              <section className="ad-section">
+              <section className="eap-section">
                 <SectionHead title={measure === "ssl" ? `${cropLabel} self-sufficiency` : "Municipalities at risk"}>
                   {measure === "ssl" ? "How much of what it eats each province grows itself." : (
                     <>El Niño Vulnerability Index, {payload.period.label}, as of {fmtDate(payload.issued)}.</>
                   )}
                 </SectionHead>
 
-                <div className="ad-map-tools">
+                <div className="eap-map-tools">
                   <label>
                     Colour by
                     <select value={measure} onChange={(e) => setMeasure(e.target.value as Measure)}>
@@ -1203,7 +1203,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                     </label>
                   )}
                   {legend && measure !== "ssl" && (
-                    <fieldset className="ad-classes">
+                    <fieldset className="eap-classes">
                       <legend>Count as at risk</legend>
                       {legend.classes.map((c) => {
                         const on = chosen.includes(c.label);
@@ -1219,42 +1219,42 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                   )}
                 </div>
                 {measure === "ssl" && ssl && !hasSsl(sslNow) && (
-                  <p className="ad-note warn">The uploaded file has no {cropLabel.toLowerCase()} figures yet.</p>
+                  <p className="eap-note warn">The uploaded file has no {cropLabel.toLowerCase()} figures yet.</p>
                 )}
                 {measure === "units" && !item && items.length > 1 && (
-                  <p className="ad-note">Different items are added together. Choose one item to compare places.</p>
+                  <p className="eap-note">Different items are added together. Choose one item to compare places.</p>
                 )}
                 {measure === "budget" && (
-                  <p className="ad-note">The cost of an intervention in several municipalities is shared evenly between them.</p>
+                  <p className="eap-note">The cost of an intervention in several municipalities is shared evenly between them.</p>
                 )}
 
-                <div className="ad-map-split">
+                <div className="eap-map-split">
                   <CoverageMap state={mapState} names={byKey} onPick={setSelected} selected={selected} province={prov} counts={countByArea}
                     shade={shade} />
-                  <aside className="ad-panel" aria-live="polite">
+                  <aside className="eap-panel" aria-live="polite">
                     {sel ? (
                       <>
-                        <div className="ad-panel-head">
+                        <div className="eap-panel-head">
                           <h3>{sel.name}{sel.province !== sel.name && <small>{sel.province}</small>}</h3>
-                          <button className="ad-text" onClick={() => setSelected(null)}>Back</button>
+                          <button className="eap-text" onClick={() => setSelected(null)}>Back</button>
                         </div>
-                        <p className="ad-panel-tags">
+                        <p className="eap-panel-tags">
                           {selClass && <ClassDot label={`${className(selClass.class)} vulnerability`} color={selClass.color} />}
                           {shade && !shade.tip && <span>{shade.label}: {shade.fmt(shade.values.get(selected!) ?? 0)}</span>}
                           {shade?.tip && <span>{shade.tip(selected!) ?? `${cropLabel} SSL: no data`}</span>}
                         </p>
                         {selActs.length ? (
                           <>
-                            <p className="ad-panel-sum">
+                            <p className="eap-panel-sum">
                               {nInt(selActs.length)}, {money(selActs.reduce((x, a) => x + costShare(a), 0))}
                               <small>The cost of an intervention in several municipalities is split evenly between them.</small>
                             </p>
-                            <ul className="ad-list">{selActs.map((a) => <ActivityItem key={a.id} a={a} here={selected!} geo={geo} showStatus={multiStatus} />)}</ul>
+                            <ul className="eap-list">{selActs.map((a) => <ActivityItem key={a.id} a={a} here={selected!} geo={geo} showStatus={multiStatus} />)}</ul>
                           </>
                         ) : (
-                          <p className="ad-empty">No intervention recorded here{filtered ? " with these filters" : " yet"}.</p>
+                          <p className="eap-empty">No intervention recorded here{filtered ? " with these filters" : " yet"}.</p>
                         )}
-                        <button className="ad-text" onClick={() => openInList(selected!)}>Show in the full list</button>
+                        <button className="eap-text" onClick={() => openInList(selected!)}>Show in the full list</button>
                       </>
                     ) : measure === "ssl" && sslNow ? (
                       <SslPanel crop={cropLabel} data={sslNow} picked={prov} onPick={(p) => pickProv(prov === p ? "" : p)} />
@@ -1262,7 +1262,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                       <>
                         <RiskTable rows={riskRows} names={byKey} onPick={setSelected} picked={prov}
                           onProvince={(p) => pickProv(prov === p ? "" : p)} />
-                        <p className="ad-note">
+                        <p className="eap-note">
                           {cov.gaps.length > 0 && "Names in red have no intervention yet. "}
                           A province-wide intervention counts for every municipality in the province.
                         </p>
@@ -1281,10 +1281,10 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
             )}
 
             {/* ----------------------------------------------- interventions --- */}
-            <section className="ad-section" ref={listRef}>
+            <section className="eap-section" ref={listRef}>
               <SectionHead title="All interventions" />
-              <header className="ad-list-head">
-                <div className="ad-tabs" role="tablist" aria-label="List">
+              <header className="eap-list-head">
+                <div className="eap-tabs" role="tablist" aria-label="List">
                   <button role="tab" aria-selected={tab === "activities"} className={tab === "activities" ? "on" : ""} onClick={() => setTab("activities")}>
                     Table
                   </button>
@@ -1319,11 +1319,11 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
 
               {tab === "places" && payload ? (
                 rows.length === 0 ? (
-                  <p className="ad-empty">{view === "gaps" && !s ? "Every municipality at risk has an intervention." : "No municipality matches."}</p>
+                  <p className="eap-empty">{view === "gaps" && !s ? "Every municipality at risk has an intervention." : "No municipality matches."}</p>
                 ) : (
                   <>
-                  <p className="ad-note">The cost of an intervention in several municipalities is split evenly between them.</p>
-                  <ul className="ad-provlist">
+                  <p className="eap-note">The cost of an intervention in several municipalities is split evenly between them.</p>
+                  <ul className="eap-provlist">
                     {provinces.map((p) => {
                       const group = rows.filter((r) => byKey.get(r.key)?.province === p);
                       if (!group.length) return null;
@@ -1333,7 +1333,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                       const actCount = new Set(group.flatMap((r) => (actsByArea.get(r.key) ?? []).map((a) => a.id))).size;
                       return (
                         <li key={p}>
-                          <button className="ad-prov-head" aria-expanded={expanded}
+                          <button className="eap-prov-head" aria-expanded={expanded}
                             onClick={() => setOpenProvs((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]))}>
                             <strong>{p}</strong>
                             <span>{plural(group.length, "municipality", "municipalities")}</span>
@@ -1341,7 +1341,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                             <span className={gaps ? "bad-t" : ""}>{gaps ? `${gaps} without one` : ""}</span>
                           </button>
                           {expanded && (
-                            <ul className="ad-areas">
+                            <ul className="eap-areas">
                               {group.map(({ key, atRisk, gap }) => {
                                 const c = byArea[key];
                                 const list = actsByArea.get(key) ?? [];
@@ -1357,7 +1357,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                                     }}>
                                       <summary>
                                         <strong>{byKey.get(key)?.name ?? key}</strong>
-                                        {c ? <ClassDot label={className(c.class)} color={c.color} /> : <span className="ad-muted">No data</span>}
+                                        {c ? <ClassDot label={className(c.class)} color={c.color} /> : <span className="eap-muted">No data</span>}
                                         <span className={gap ? "bad-t" : ""}>
                                           {list.length === 0
                                             ? (atRisk ? "No intervention yet" : "None")
@@ -1368,9 +1368,9 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
                                         <span className="num">{cost > 0 ? money(cost) : ""}</span>
                                       </summary>
                                       {open === key && (list.length > 0 ? (
-                                        <ul className="ad-list">{list.map((a) => <ActivityItem key={a.id} a={a} here={key} geo={geo} showStatus={multiStatus} />)}</ul>
+                                        <ul className="eap-list">{list.map((a) => <ActivityItem key={a.id} a={a} here={key} geo={geo} showStatus={multiStatus} />)}</ul>
                                       ) : (
-                                        <p className="ad-empty">No intervention recorded here yet.</p>
+                                        <p className="eap-empty">No intervention recorded here yet.</p>
                                       ))}
                                     </details>
                                   </li>
@@ -1390,7 +1390,7 @@ export default function ActivitiesDashboard({ geo: geoRaw }: { geo: Gazetteer })
             </section>
           </>
         )}
-        <footer className="ad-foot">
+        <footer className="eap-foot">
           Department of Agriculture, Regional Field Office – Cordillera Administrative Region. AMIA Program.
         </footer>
       </main>
