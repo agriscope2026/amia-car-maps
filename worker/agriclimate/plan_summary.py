@@ -53,6 +53,17 @@ def _province_name(v: str) -> str:
     return " ".join(w.capitalize() for w in s.split())
 
 
+def _several_quantities(qty, unit) -> str | None:
+    """A cell with one quantity per line ('900\\n1800', units 'bags\\nliter') → '900 bags, 1800 liter'; else None."""
+    amounts = [s.strip() for s in str(qty or "").splitlines() if s.strip()]
+    if len(amounts) < 2:
+        return None
+    units = [s.strip() for s in str(unit or "").splitlines() if s.strip()]
+    if len(units) == len(amounts):
+        return ", ".join(f"{a} {u}" for a, u in zip(amounts, units))
+    return ", ".join(amounts) + (f" ({' / '.join(units)})" if units else "")
+
+
 def timeline_dates(text: str | None) -> tuple[str | None, str | None]:
     """'October 2026-February 2027' → ('2026-10-01', '2027-02-28'); '2027' → the year; 'Nov 2026' → that month;
     'Immediate', 'Medium', '/' → (None, None). Months without a year take the next year named."""
@@ -152,11 +163,12 @@ def parse(raw: bytes, filename: str) -> dict:
             continue
         cell = lambda c: ws.cell(n, c).value  # noqa: E731
         qty = None
+        several = _several_quantities(cell(2), cell(3))  # not one number: kept in the remarks
         try:
-            qty = _number(cell(2), "quantity")
+            qty = None if several else _number(cell(2), "quantity")
         except ValueError:
             pass
-        unit = _text(cell(3), 80)
+        unit = None if several else _text(cell(3), 80)
         try:
             cost = _number(cell(7), "cost")
         except ValueError as e:
@@ -179,7 +191,7 @@ def parse(raw: bytes, filename: str) -> dict:
             remarks = None
         extra = [f"Location: {location}"] if location else []
         if qty is None and not _blank(cell(2)):
-            extra.append(f"Qty: {_text(cell(2), 60)}")
+            extra.append(f"Qty: {_text(several, 200) or _text(cell(2), 60)}")
         rows.append({
             "title": _text(label, 300) or "(untitled)", "category": _text(component, 100), "status": "to_conduct",
             "hazard": "envi", "start_date": start, "end_date": end, "units": qty,
