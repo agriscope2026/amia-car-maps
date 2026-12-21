@@ -11,8 +11,11 @@ const uid = (a: Actor) => (a.id && UUID_RE.test(a.id) ? a.id : null);
 const VERSION_SELECT =
   "id, product_id, version, status, title, settings, exports, created_at, published_at, period:payload->period, issued:payload->>issued, products!inner(type), author_p:profiles!product_versions_author_fkey(email), pub_p:profiles!product_versions_published_by_fkey(email)";
 
-const ACTIVITY_SELECT =
-  "id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type, beneficiaries, budget, office, remarks, province, unit_name, fund_source, timeline, source_ref, source, created_by:created_by_email, created_at, updated_at";
+const ACTIVITY_BASE =
+  "id, area_keys, title, category, status, hazard, start_date, end_date, units, beneficiary_type, beneficiaries, budget, office, remarks, source, created_by:created_by_email, created_at, updated_at";
+const ACTIVITY_SELECT = `${ACTIVITY_BASE}, province, unit_name, fund_source, timeline, source_ref`; // the last five: migration 0010
+/** PostgreSQL's "undefined column": the code is deployed but its migration has not been run yet. */
+const missingColumn = (e: unknown) => (e as { code?: string } | null)?.code === "42703";
 
 /** Every row of a query: Supabase returns at most 1000 rows per request, whatever the limit asked for. */
 async function allRows(page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>) {
@@ -221,8 +224,13 @@ export const supabaseRepo: Repo = {
   },
 
   async listActivities() {
-    const data = await allRows((from, to) => supabasePublic().from("activities").select(ACTIVITY_SELECT)
+    const read = (columns: string) => allRows((from, to) => supabasePublic().from("activities").select(columns)
       .order("start_date", { nullsFirst: false }).order("title").order("id").range(from, to));
+    const data = await read(ACTIVITY_SELECT).catch((e) => {
+      if (!missingColumn(e)) throw e;
+      console.error("activities: run supabase/migrations/0010_activity_plan_fields.sql on this database –", e.message);
+      return read(ACTIVITY_BASE);
+    });
     return data.map((r: any) => ({ ...r, budget: r.budget === null ? null : Number(r.budget) })) as Activity[];
   },
 
